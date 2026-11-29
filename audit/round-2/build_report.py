@@ -20,11 +20,13 @@ STATUSES = ("OPERATIONAL", "PARTIALLY OPERATIONAL", "BLOCKED", "FAILED", "DISABL
 WORKFLOW_ROWS = (
     ("wf1_feature", "Feature: count_by_tag() + unit test", "PASS",
      "Applied by python-developer; Master test run passed; hidden acceptance passed."),
-    ("wf2_crud", "Full-stack CRUD (sqlite3 repo, stdlib API, fetch frontend)", "PASS with findings",
-     "Master tests failed once, build-error-resolver and authentication agent repaired them, "
-     "then 111 passed / 3 xfailed. Hidden acceptance 1 of 2 failed only because it assumed "
-     "create() returns a dict or id; the same CRUD checks pass via the Task attributes. "
-     "2 edit conflicts (index.html, test_tasks.py)."),
+    ("wf2_crud", "Full-stack CRUD, live re-run after fixes", "INCOMPLETE (correctly reported)",
+     "Hidden acceptance 2 of 2 passed (was 1 of 2). Conflict retries stayed on sonnet (fix "
+     "confirmed). Suite 118 passed / 12 xfailed / 1 failed: an unexpected success, because "
+     "appsec-reviewer marked SEC-4 as a known defect and another agent fixed it. The "
+     "improved matcher added python-developer beside backend-developer; it conflicted "
+     "twice and was stopped (overlap fix added afterwards, not yet re-run live). "
+     "Previous run archived in before-wf2-rerun/."),
     ("wf3_bugfix", "Bug fix: paginate() off-by-one + regression test", "PASS",
      "Root cause found by 3 agents independently; minimal fix (removed + 1); Master tests "
      "passed; hidden acceptance passed."),
@@ -88,6 +90,18 @@ ISSUES = (
      "Trigger-only scoring; any tie returned no match.",
      "Exact role names, leading role phrase weighted 3x, id words, light stemming: 14 of "
      "the 21 unique unmatched requests now resolve; 7 genuine ties are still reported."),
+    ("MEDIUM", "FIXED (not yet re-run live)", "Reassessment added an overlapping implementer",
+     "wf2 re-run: python-developer added beside backend-developer; 2 edit conflicts on "
+     "api.py/tasks_repo.py, then STOPPED out of retries (2 wasted sessions).",
+     "Reassessment ignored the planner's overlap rule; the better matcher exposed it.",
+     "Reassessment skips agents in the same overlap group as one already in the run, with "
+     "a NOTE naming it; test added."),
+    ("LOW", "OPEN", "Stale expected-failure marker after another agent's fix",
+     "wf2 re-run: test_sec4 marked @expectedFailure became an unexpected success; the one "
+     "remediation round did not clear it, so the run ended INCOMPLETE.",
+     "One agent records a known defect as a test while another agent fixes it.",
+     "When the failing output reports an unexpected success / XPASS, the Master tells "
+     "build-error-resolver to remove the marker instead of changing the code; tests added."),
     ("INFO", "NOTED", "Audit run contaminated by an unkilled runner",
      "13:07-13:19 logs archived in contaminated-13h07/; fixtures rebuilt and verified "
      "(project tests pass, hidden acceptance fails) before the clean run.",

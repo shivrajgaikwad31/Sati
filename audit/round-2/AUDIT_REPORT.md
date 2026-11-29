@@ -19,14 +19,14 @@ Reconciliation: 202 + 0 + 0 + 0 + 0 + 0 = 202 of 202.
 
 Requested inventory vs registry: ADDED 46, EQUIVALENT 51, EXACT 29, PARTIAL 30.
 
-End-to-end workflows: 5 of 5 pass (4 clean, the rest with findings).
+End-to-end workflows: 4 of 5 pass (4 clean, the rest with findings).
 
 ## B. Workflows (clean run)
 
 | Workflow | Request | Verdict | Evidence | Calls | Output tokens |
 |---|---|---|---|---|---|
 | wf1_feature | Feature: count_by_tag() + unit test | **PASS** | Applied by python-developer; Master test run passed; hidden acceptance passed. | 4 | 4,020 |
-| wf2_crud | Full-stack CRUD (sqlite3 repo, stdlib API, fetch frontend) | **PASS with findings** | Master tests failed once, build-error-resolver and authentication agent repaired them, then 111 passed / 3 xfailed. Hidden acceptance 1 of 2 failed only because it assumed create() returns a dict or id; the same CRUD checks pass via the Task attributes. 2 edit conflicts (index.html, test_tasks.py). | 15 | 107,028 |
+| wf2_crud | Full-stack CRUD, live re-run after fixes | **INCOMPLETE (correctly reported)** | Hidden acceptance 2 of 2 passed (was 1 of 2). Conflict retries stayed on sonnet (fix confirmed). Suite 118 passed / 12 xfailed / 1 failed: an unexpected success, because appsec-reviewer marked SEC-4 as a known defect and another agent fixed it. The improved matcher added python-developer beside backend-developer; it conflicted twice and was stopped (overlap fix added afterwards, not yet re-run live). Previous run archived in before-wf2-rerun/. | 17 | 121,787 |
 | wf3_bugfix | Bug fix: paginate() off-by-one + regression test | **PASS** | Root cause found by 3 agents independently; minimal fix (removed + 1); Master tests passed; hidden acceptance passed. | 6 | 6,166 |
 | wf4_security | Security assessment, no code changes | **PASS** | notes_service.py byte-identical after the run; SQL injection and hardcoded key found with line evidence; 4 specialists added on reassessment. | 5 | 15,171 |
 | wf5_docs | Technical doc + user guide (re-run after fixes) | **PASS** | Both docs written (1,217 words), code unchanged, secret not reproduced. The 4 agents added on reassessment ran read-only, so no stray test file. 1 edit conflict, retried on the same model (haiku), not escalated. Earlier run archived in before-open-fixes/. | 7 | 19,693 |
@@ -44,6 +44,8 @@ End-to-end workflows: 5 of 5 pass (4 clean, the rest with findings).
 | LOW | FIXED | Release role in a build domain got a coding task | app-store-release-agent declined the mobile coding task and failed the code check. | Audit tasks were per domain only. | Release-phase agents in build domains get a release-readiness task; retest OPERATIONAL. |
 | LOW | FIXED | Role-keyword check false negatives | 4 on-role agents failed role_relevant; all 4 pass live retests. | Narrow role words; 'agent' was dropped even where it is the role's subject. | Synonyms from verbatim outputs; generic words dropped only as an id suffix. |
 | LOW | FIXED | Reassessment left most expertise requests unmatched | 22 '[NOTE] no registered agent' lines vs 9 matches across the workflows, e.g. 'Backend Developer: fix ...' with backend-developer registered. | Trigger-only scoring; any tie returned no match. | Exact role names, leading role phrase weighted 3x, id words, light stemming: 14 of the 21 unique unmatched requests now resolve; 7 genuine ties are still reported. |
+| MEDIUM | FIXED (not yet re-run live) | Reassessment added an overlapping implementer | wf2 re-run: python-developer added beside backend-developer; 2 edit conflicts on api.py/tasks_repo.py, then STOPPED out of retries (2 wasted sessions). | Reassessment ignored the planner's overlap rule; the better matcher exposed it. | Reassessment skips agents in the same overlap group as one already in the run, with a NOTE naming it; test added. |
+| LOW | OPEN | Stale expected-failure marker after another agent's fix | wf2 re-run: test_sec4 marked @expectedFailure became an unexpected success; the one remediation round did not clear it, so the run ended INCOMPLETE. | One agent records a known defect as a test while another agent fixes it. | When the failing output reports an unexpected success / XPASS, the Master tells build-error-resolver to remove the marker instead of changing the code; tests added. |
 | INFO | NOTED | Audit run contaminated by an unkilled runner | 13:07-13:19 logs archived in contaminated-13h07/; fixtures rebuilt and verified (project tests pass, hidden acceptance fails) before the clean run. | Stopping the background shell did not stop its child process, and the script was edited while running. | Clean run used a new script file; all workflow results above are from the clean run. |
 
 ## D. Retests
@@ -60,7 +62,7 @@ End-to-end workflows: 5 of 5 pass (4 clean, the rest with findings).
 ## E. Usage
 
 - Agent audit: 202 live calls, 1,197,308 tokens (output 331,144, cache read 580,586, cache write 285,168), 4.7 agent-hours.
-- Workflows: wf1_feature 4 calls, wf2_crud 15 calls, wf3_bugfix 6 calls, wf4_security 5 calls, wf5_docs 7 calls; API-equivalent estimate $4.04 (billed to the Claude plan, not charged).
+- Workflows: wf1_feature 4 calls, wf2_crud 17 calls, wf3_bugfix 6 calls, wf4_security 5 calls, wf5_docs 7 calls; API-equivalent estimate $3.41 (billed to the Claude plan, not charged).
 - Models: sonnet-5-5 138, opus-5-5 43, haiku-5-5 21.
 
 ## F. Every registered agent

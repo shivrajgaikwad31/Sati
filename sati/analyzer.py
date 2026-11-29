@@ -137,6 +137,11 @@ def score_agents(registry: AgentRegistry, tokens: frozenset[str]) -> dict[str, i
     }
 
 
+def overlap_group(registry: AgentRegistry, agent_id: str) -> str | None:
+    """Agents in the same group write the same artefact; a request needs only one."""
+    return _overlap_group(registry, agent_id)
+
+
 def _overlap_group(registry: AgentRegistry, agent_id: str) -> str | None:
     domain = registry.get(agent_id).domain
     return domain if domain in CAPPED_DOMAINS else OVERLAP_GROUPS.get(agent_id)

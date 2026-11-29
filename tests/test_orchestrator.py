@@ -294,6 +294,17 @@ def test_new_agents_sharing_a_phase_run_in_one_stage(registry):
     assert set(release[0].agent_ids) == {"docker-agent", "kubernetes-agent"}
 
 
+def test_reassessment_skips_agents_that_overlap_one_already_running(registry):
+    # wf2 live rerun: python-developer was added next to backend-developer, both wrote
+    # api.py, and python-developer conflicted twice and was stopped.
+    asks = ExecutionResult("x", "y", additional_expertise=("python-developer", "docker"))
+    report = make(registry, {"software-architect": asks}).run(AUTH_REQUEST)
+    ids = {r.agent_id for r in report.runs}
+    assert "python-developer" not in ids and "docker-agent" in ids
+    assert any("python-developer" in e and "overlaps backend-developer" in e
+               for e in report.events)
+
+
 def test_ambiguous_expertise_is_not_guessed(registry):
     assert HeuristicAnalyzer(registry).match_expertise("database") is None
 

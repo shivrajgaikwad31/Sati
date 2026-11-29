@@ -1,15 +1,7 @@
-"""SQLite-backed repository for tasks (id, title, done).
-
-Only the standard library is used. One connection is shared and every access
-is serialised with a lock, so a single repository can safely back a
-threaded HTTP server.
-"""
-from __future__ import annotations
+"""SQLite-backed storage for tasks (standard library only)."""
 
 import sqlite3
 import threading
-from dataclasses import asdict, dataclass
-from typing import List, Optional
 
 MAX_TITLE_LENGTH = 200
 
@@ -22,19 +14,7 @@ CREATE TABLE IF NOT EXISTS tasks (
 """
 
 
-@dataclass(frozen=True)
-class Task:
-    """Immutable task record."""
-
-    id: int
-    title: str
-    done: bool
-
-    def to_dict(self) -> dict:
-        return asdict(self)
-
-
-def validate_title(title: object) -> str:
+def validate_title(title):
     """Return the trimmed title or raise ValueError."""
     if not isinstance(title, str):
         raise ValueError("title must be a string")
@@ -46,93 +26,77 @@ def validate_title(title: object) -> str:
     return cleaned
 
 
-def validate_done(done: object) -> bool:
-    """Return done as a bool or raise ValueError (0/1 and strings rejected)."""
+def validate_done(done):
+    """Accept only real booleans (1, 0, "true" are rejected)."""
     if not isinstance(done, bool):
         raise ValueError("done must be a boolean")
     return done
 
 
-def _row_to_task(row: sqlite3.Row) -> Task:
-    return Task(id=row["id"], title=row["title"], done=bool(row["done"]))
+def _to_task(row):
+    return {"id": row[0], "title": row[1], "done": bool(row[2])}
 
 
 class TaskRepository:
-    """CRUD access to the tasks table."""
+    """CRUD operations over a single shared SQLite connection guarded by a lock."""
 
-    def __init__(self, db_path: str = ":memory:") -> None:
+    def __init__(self, db_path=":memory:"):
         self._lock = threading.Lock()
         self._conn = sqlite3.connect(db_path, check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
         with self._lock, self._conn:
             self._conn.execute(_SCHEMA)
 
-    # -- lifecycle -------------------------------------------------------
-    def close(self) -> None:
-        with self._lock:
-            self._conn.close()
-
-    def __enter__(self) -> "TaskRepository":
-        return self
-
-    def __exit__(self, *exc_info) -> None:
-        self.close()
-
-    # -- CRUD ------------------------------------------------------------
-    def create(self, title: str, done: bool = False) -> Task:
-        clean_title = validate_title(title)
-        clean_done = validate_done(done)
+    def create(self, title, done=False):
+        title = validate_title(title)
+        done = validate_done(done)
         with self._lock, self._conn:
-            cursor = self._conn.execute(
-                "INSERT INTO tasks (title, done) VALUES (?, ?)",
-                (clean_title, int(clean_done)),
+            cur = self._conn.execute(
+                "INSERT INTO tasks (title, done) VALUES (?, ?)", (title, int(done))
             )
-        return Task(id=cursor.lastrowid, title=clean_title, done=clean_done)
+            return {"id": cur.lastrowid, "title": title, "done": done}
 
-    def get(self, task_id: int) -> Optional[Task]:
+    def get(self, task_id):
         with self._lock:
-            return self._get_unlocked(task_id)
+            row = self._conn.execute(
+                "SELECT id, title, done FROM tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+        return _to_task(row) if row else None
 
-    def list(self) -> List[Task]:
+    def list(self):
         with self._lock:
             rows = self._conn.execute(
                 "SELECT id, title, done FROM tasks ORDER BY id"
             ).fetchall()
-        return [_row_to_task(row) for row in rows]
+        return [_to_task(r) for r in rows]
 
-    def update(
-        self,
-        task_id: int,
-        *,
-        title: Optional[str] = None,
-        done: Optional[bool] = None,
-    ) -> Optional[Task]:
-        """Apply a partial update. Returns the updated task, or None if missing."""
-        assignments = []
-        params: list = []
-        if title is not None:
-            assignments.append("title = ?")
-            params.append(validate_title(title))
-        if done is not None:
-            assignments.append("done = ?")
-            params.append(int(validate_done(done)))
-
+    def update(self, task_id, title=None, done=None):
+        """Change only the supplied fields. Returns the new task, or None if missing."""
+        new_title = validate_title(title) if title is not None else None
+        new_done = validate_done(done) if done is not None else None
         with self._lock, self._conn:
-            if assignments:
-                # Column names come from the fixed list above, never from input.
-                sql = f"UPDATE tasks SET {', '.join(assignments)} WHERE id = ?"
-                self._conn.execute(sql, (*params, task_id))
-            return self._get_unlocked(task_id)
+            row = self._conn.execute(
+                "SELECT id, title, done FROM tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+            if row is None:
+                return None
+            current = _to_task(row)
+            updated = {
+                "id": current["id"],
+                "title": current["title"] if new_title is None else new_title,
+                "done": current["done"] if new_done is None else new_done,
+            }
+            self._conn.execute(
+                "UPDATE tasks SET title = ?, done = ? WHERE id = ?",
+                (updated["title"], int(updated["done"]), task_id),
+            )
+            return updated
 
-    def delete(self, task_id: int) -> bool:
-        """Delete a task. Returns True if a row was removed."""
+    def delete(self, task_id):
+        """Returns True if a row was removed."""
         with self._lock, self._conn:
-            cursor = self._conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
-        return cursor.rowcount > 0
+            cur = self._conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+            return cur.rowcount > 0
 
-    # -- internals -------------------------------------------------------
-    def _get_unlocked(self, task_id: int) -> Optional[Task]:
-        row = self._conn.execute(
-            "SELECT id, title, done FROM tasks WHERE id = ?", (task_id,)
-        ).fetchone()
-        return _row_to_task(row) if row else None
+    def close(self):
+        with self._lock:
+            self._conn.close()

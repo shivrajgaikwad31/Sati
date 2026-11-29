@@ -315,6 +315,29 @@ def test_execution_config_changes_need_approval(registry, tmp_path):
         change("pkg/package.json", "{}"))) == [".github/workflows/ci.yml", "pkg/package.json"]
 
 
+@pytest.mark.parametrize("output", [
+    "FAILED (expected failures=12, unexpected successes=1)",  # unittest
+    "1 xpassed (strict)\n[XPASS(strict)] test_sec4",  # pytest strict xfail
+])
+def test_unexpected_success_tells_the_resolver_to_remove_the_marker(registry, tmp_path, output):
+    # wf2 live rerun: a known-defect test passed after another agent fixed the defect,
+    # and the one remediation round did not clear it.
+    check = f"{PY} -c \"import sys; print({output!r}); sys.exit(1)\""
+    executor = Editing({"python-developer": [change("notes.py", "code")]})
+    build(registry, executor, tmp_path, test_command=check).run(FIX)
+    fixer = next(t for t in executor.calls if t.spec.agent_id == "build-error-resolver")
+    guidance = " ".join(text for _, text in fixer.upstream)
+    assert "remove its expected-failure marker" in guidance
+
+
+def test_ordinary_failure_gets_no_marker_guidance(registry, tmp_path):
+    check = f"{PY} -c \"import sys; print('1 failed'); sys.exit(1)\""
+    executor = Editing({"python-developer": [change("notes.py", "code")]})
+    build(registry, executor, tmp_path, test_command=check).run(FIX)
+    fixer = next(t for t in executor.calls if t.spec.agent_id == "build-error-resolver")
+    assert "expected-failure marker" not in " ".join(text for _, text in fixer.upstream)
+
+
 def test_test_command_that_cannot_start_is_escalated_not_remediated(registry, tmp_path):
     executor = Editing({"python-developer": [change("notes.py", "code")]})
     report = build(registry, executor, tmp_path,

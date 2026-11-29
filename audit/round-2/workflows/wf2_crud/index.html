@@ -6,141 +6,143 @@
 <title>Task Tracker</title>
 <style>
   :root {
-    --bg: #f5f6f8; --card: #fff; --text: #1d2330; --muted: #6b7280;
-    --accent: #2563eb; --danger: #dc2626; --border: #d9dde4; --radius: 8px;
+    --bg: #f6f7f9; --surface: #fff; --text: #1b1f24; --muted: #5b6470;
+    --border: #d5d9df; --accent: #1f5fd1; --danger: #b3261e;
+    --space: 0.75rem; --radius: 8px;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text); }
-  main { max-width: 560px; margin: 2rem auto; padding: 0 1rem; }
-  h1 { font-size: 1.5rem; }
-  form { display: flex; gap: .5rem; margin-bottom: 1rem; }
-  input[type=text] { flex: 1; padding: .6rem; border: 1px solid var(--border); border-radius: var(--radius); font: inherit; }
-  button { padding: .5rem .8rem; border: 0; border-radius: var(--radius); background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
-  button.danger { background: var(--danger); }
-  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--border); }
-  button:disabled { opacity: .5; cursor: not-allowed; }
-  :focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
-  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
-  li { display: flex; align-items: center; gap: .6rem; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 36rem; margin: 0 auto; padding: calc(var(--space) * 2) var(--space); }
+  form { display: flex; gap: var(--space); }
+  input[type=text] { flex: 1; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); font: inherit; }
+  button { padding: 0.5rem 0.9rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--danger); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  ul { list-style: none; padding: 0; margin: calc(var(--space) * 1.5) 0 0; }
+  li { display: flex; align-items: center; gap: var(--space); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem var(--space); margin-bottom: 0.5rem; }
   li .title { flex: 1; overflow-wrap: anywhere; }
   li.done .title { text-decoration: line-through; color: var(--muted); }
-  li input.edit { flex: 1; padding: .4rem; font: inherit; }
-  #status { min-height: 1.4em; color: var(--muted); }
-  #status.error { color: var(--danger); }
+  #status { min-height: 1.5rem; color: var(--danger); }
+  .empty { color: var(--muted); }
 </style>
 </head>
 <body>
 <main>
-  <h1>Task Tracker</h1>
+  <h1>Tasks</h1>
   <form id="add-form">
-    <input type="text" id="new-title" maxlength="200" placeholder="New task" aria-label="New task title" required>
-    <button type="submit">Add</button>
+    <label for="new-title" hidden>New task title</label>
+    <input id="new-title" type="text" maxlength="200" placeholder="What needs doing?" required autocomplete="off">
+    <button class="primary" type="submit">Add</button>
   </form>
-  <p id="status" role="status" aria-live="polite"></p>
-  <ul id="task-list" aria-label="Tasks"></ul>
+  <p id="status" role="alert"></p>
+  <ul id="list" aria-live="polite"></ul>
 </main>
 <script>
-"use strict";
-const API = "/api/tasks";
-const listEl = document.getElementById("task-list");
-const statusEl = document.getElementById("status");
-const form = document.getElementById("add-form");
-const newTitle = document.getElementById("new-title");
+(function () {
+  "use strict";
+  var API = "/api/tasks";
+  var listEl = document.getElementById("list");
+  var statusEl = document.getElementById("status");
+  var form = document.getElementById("add-form");
+  var input = document.getElementById("new-title");
 
-function setStatus(message, isError) {
-  statusEl.textContent = message || "";
-  statusEl.className = isError ? "error" : "";
-}
+  function showError(msg) { statusEl.textContent = msg || ""; }
 
-async function request(path, options) {
-  const res = await fetch(path, options);
-  if (res.status === 204) return null;
-  let body = null;
-  try { body = await res.json(); } catch (_) { /* non-JSON body */ }
-  if (!res.ok) {
-    const err = body && body.error;
-    const msg = (err && (err.message || (typeof err === "string" && err))) ||
-      (body && body.message) || `Request failed (${res.status})`;
-    throw new Error(msg);
+  async function api(path, options) {
+    var res = await fetch(API + path, Object.assign({
+      headers: { "Content-Type": "application/json" }
+    }, options));
+    if (res.status === 204) return null;
+    var data = null;
+    try { data = await res.json(); } catch (e) { /* non-JSON body */ }
+    if (!res.ok) {
+      throw new Error((data && data.error) || ("Request failed (" + res.status + ")"));
+    }
+    return data;
   }
-  return body;
-}
 
-const send = (method, path, data) => request(path, {
-  method,
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify(data),
-});
+  async function run(action) {
+    try { showError(""); await action(); }
+    catch (e) { showError(e.message); }
+    await load();
+  }
 
-async function run(action) {
-  try { setStatus(""); await action(); await load(); }
-  catch (e) { setStatus(e.message, true); }
-}
+  function render(tasks) {
+    listEl.replaceChildren();
+    if (!tasks.length) {
+      var empty = document.createElement("li");
+      empty.className = "empty";
+      empty.textContent = "No tasks yet.";
+      listEl.appendChild(empty);
+      return;
+    }
+    tasks.forEach(function (t) { listEl.appendChild(renderTask(t)); });
+  }
 
-function button(label, className, onClick) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.textContent = label;
-  if (className) b.className = className;
-  b.addEventListener("click", onClick);
-  return b;
-}
+  function renderTask(t) {
+    var li = document.createElement("li");
+    if (t.done) li.className = "done";
 
-function startEdit(task, li) {
-  const input = document.createElement("input");
-  input.type = "text"; input.className = "edit"; input.maxLength = 200;
-  input.value = task.title; input.setAttribute("aria-label", "Edit title");
-  const save = () => {
-    const title = input.value.trim();
-    if (!title) { setStatus("Title cannot be empty", true); return; }
-    run(() => send("PATCH", `${API}/${task.id}`, { title }));
-  };
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") save();
-    if (e.key === "Escape") load();
-  });
-  li.replaceChildren(input, button("Save", "", save), button("Cancel", "ghost", load));
-  input.focus();
-}
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = t.done === true;
+    box.setAttribute("aria-label", "Mark done: " + t.title);
+    box.addEventListener("change", function () {
+      run(function () {
+        return api("/" + t.id, { method: "PATCH", body: JSON.stringify({ done: box.checked }) });
+      });
+    });
 
-function render(tasks) {
-  listEl.replaceChildren();
-  if (tasks.length === 0) { setStatus("No tasks yet."); return; }
-  for (const task of tasks) {
-    const li = document.createElement("li");
-    if (task.done) li.className = "done";
-    const box = document.createElement("input");
-    box.type = "checkbox"; box.checked = task.done === true;
-    box.setAttribute("aria-label", `Mark "${task.title}" done`);
-    box.addEventListener("change", () =>
-      run(() => send("PATCH", `${API}/${task.id}`, { done: box.checked })));
-    const title = document.createElement("span");
+    var title = document.createElement("span");
     title.className = "title";
-    title.textContent = task.title; // textContent: no HTML injection
-    li.append(box, title,
-      button("Edit", "ghost", () => startEdit(task, li)),
-      button("Delete", "danger", () =>
-        run(() => request(`${API}/${task.id}`, { method: "DELETE" }))));
-    listEl.append(li);
+    title.textContent = t.title; // textContent: never interpret titles as HTML
+
+    var edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.setAttribute("aria-label", "Edit " + t.title);
+    edit.addEventListener("click", function () {
+      var next = window.prompt("Edit task", t.title);
+      if (next === null) return;
+      next = next.trim();
+      if (!next) { showError("Title cannot be empty."); return; }
+      run(function () {
+        return api("/" + t.id, { method: "PATCH", body: JSON.stringify({ title: next }) });
+      });
+    });
+
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "danger";
+    del.textContent = "Delete";
+    del.setAttribute("aria-label", "Delete " + t.title);
+    del.addEventListener("click", function () {
+      run(function () { return api("/" + t.id, { method: "DELETE" }); });
+    });
+
+    li.append(box, title, edit, del);
+    return li;
   }
-}
 
-async function load() {
-  try {
-    const tasks = await request(API);
-    setStatus("");
-    render(Array.isArray(tasks) ? tasks : []);
-  } catch (e) { setStatus(e.message, true); }
-}
+  async function load() {
+    try { render(await api("")); }
+    catch (e) { showError(e.message); }
+  }
 
-form.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const title = newTitle.value.trim();
-  if (!title) return;
-  run(async () => { await send("POST", API, { title }); newTitle.value = ""; });
-});
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var title = input.value.trim();
+    if (!title) { showError("Title cannot be empty."); return; }
+    run(async function () {
+      await api("", { method: "POST", body: JSON.stringify({ title: title }) });
+      input.value = "";
+    });
+    input.focus();
+  });
 
-load();
+  load();
+})();
 </script>
 </body>
 </html>

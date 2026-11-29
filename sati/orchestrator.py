@@ -13,11 +13,13 @@ human may approve an overrun) -> execute -> book actual spend -> validate.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field, replace
 from functools import partial
 
 from sati.allocation import PlanEstimate, Prepared, ResourceAllocator
-from sati.analyzer import AnalysisError, HeuristicAnalyzer, TaskAnalyzer, tokenize
+from sati.analyzer import (AnalysisError, HeuristicAnalyzer, TaskAnalyzer, overlap_group,
+                           tokenize)
 from sati.approval import AGENT_SENSITIVITY, ApprovalGate
 from sati.cache import analysis_from_dict, analysis_to_dict, cache_key
 from sati.executors import Executor
@@ -50,6 +52,8 @@ DEFAULT_MAX_ATTEMPTS = 2
 DEFAULT_MAX_ADDED_AGENTS = 8
 DEFAULT_REMEDIATION_ROUNDS = 1
 REMEDIATION_AGENT = "build-error-resolver"  # existing agent that fixes failing builds/tests
+# unittest "unexpected success(es)" and pytest strict "XPASS".
+UNEXPECTED_SUCCESS = re.compile(r"unexpected success|xpass", re.IGNORECASE)
 
 
 @dataclass
@@ -439,8 +443,14 @@ class MasterOrchestrator:
             return
         session.remediation_rounds += 1
         session.awaiting_retest = True
-        session.notes.append(("Master Orchestrator test run",
-                              f"FAILED: {result.command}\n{result.output_tail}"))
+        detail = f"FAILED: {result.command}\n{result.output_tail}"
+        if UNEXPECTED_SUCCESS.search(result.output_tail):
+            # wf2 live rerun: a known-defect test passed once another agent fixed the
+            # defect; the fix is to update the test, not to break the code again.
+            detail += ("\nAn unexpected success means a known defect is now fixed: "
+                       "remove its expected-failure marker (unittest expectedFailure, "
+                       "pytest xfail) instead of changing the code.")
+        session.notes.append(("Master Orchestrator test run", detail))
         # A planned or earlier run of the resolver gets a fresh run for this round.
         self._set(session, AgentRun(REMEDIATION_AGENT), S.SELECTED,
                   "activated by the Master to fix failing tests")
@@ -470,6 +480,13 @@ class MasterOrchestrator:
                 if match is None:
                     session.events.append(f"[NOTE] no registered agent for '{need}'")
                 elif match not in session.runs and match not in new_ids:
+                    holder = self._overlapping(session, match, new_ids)
+                    if holder is not None:
+                        # wf2 live rerun: python-developer beside backend-developer
+                        # rewrote the same files and was stopped after two conflicts.
+                        session.events.append(f"[NOTE] skipped {match}: overlaps {holder} "
+                                              "already in this run")
+                        continue
                     if len(session.added) >= self._max_added:
                         session.events.append(f"[NOTE] skipped {match}: added-agent limit")
                         continue
@@ -483,6 +500,14 @@ class MasterOrchestrator:
                 note += "; read-only: the request plans no code changes"
             self._set(session, AgentRun(agent_id), S.SELECTED, note)
         self._schedule(session, stage, new_ids)
+
+    def _overlapping(self, session: _Session, agent_id: str, new_ids: list[str]) -> str | None:
+        """An agent already in the run that writes the same artefact as ``agent_id``."""
+        group = overlap_group(self.registry, agent_id)
+        if group is None:
+            return None
+        return next((a for a in [*session.runs, *new_ids]
+                     if overlap_group(self.registry, a) == group), None)
 
     def _schedule(self, session: _Session, current: Stage, new_ids: list[str]) -> None:
         urgent: list[str] = []
