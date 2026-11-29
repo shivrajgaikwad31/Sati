@@ -330,6 +330,17 @@ def test_unexpected_success_tells_the_resolver_to_remove_the_marker(registry, tm
     assert "remove its expected-failure marker" in guidance
 
 
+def test_tests_still_failing_after_remediation_make_the_run_incomplete(registry, tmp_path):
+    # wf2 live rerun 2: final Master test run FAILED and was escalated, yet the run
+    # reported SUCCESS because every agent had COMPLETED.
+    check = f"{PY} -c \"import sys; sys.exit(1)\""
+    executor = Editing({"python-developer": [change("notes.py", "code")]})
+    report = build(registry, executor, tmp_path, test_command=check).run(FIX)
+    assert all(r.state == S.COMPLETED for r in report.runs)
+    assert report.test_runs and not report.test_runs[-1].passed
+    assert not report.succeeded
+
+
 def test_ordinary_failure_gets_no_marker_guidance(registry, tmp_path):
     check = f"{PY} -c \"import sys; print('1 failed'); sys.exit(1)\""
     executor = Editing({"python-developer": [change("notes.py", "code")]})

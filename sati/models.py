@@ -184,4 +184,7 @@ class OrchestrationReport:
 
     @property
     def succeeded(self) -> bool:
-        return not self.undelivered and all(r.state == AgentState.COMPLETED for r in self.runs)
+        # The last Master test run must pass too (wf2 live rerun: red tests said SUCCESS).
+        tests_green = not self.test_runs or self.test_runs[-1].passed
+        return (not self.undelivered and tests_green
+                and all(r.state == AgentState.COMPLETED for r in self.runs))

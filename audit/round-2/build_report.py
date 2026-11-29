@@ -20,13 +20,13 @@ STATUSES = ("OPERATIONAL", "PARTIALLY OPERATIONAL", "BLOCKED", "FAILED", "DISABL
 WORKFLOW_ROWS = (
     ("wf1_feature", "Feature: count_by_tag() + unit test", "PASS",
      "Applied by python-developer; Master test run passed; hidden acceptance passed."),
-    ("wf2_crud", "Full-stack CRUD, live re-run after fixes", "INCOMPLETE (correctly reported)",
-     "Hidden acceptance 2 of 2 passed (was 1 of 2). Conflict retries stayed on sonnet (fix "
-     "confirmed). Suite 118 passed / 12 xfailed / 1 failed: an unexpected success, because "
-     "appsec-reviewer marked SEC-4 as a known defect and another agent fixed it. The "
-     "improved matcher added python-developer beside backend-developer; it conflicted "
-     "twice and was stopped (overlap fix added afterwards, not yet re-run live). "
-     "Previous run archived in before-wf2-rerun/."),
+    ("wf2_crud", "Full-stack CRUD, 2 live re-runs after fixes", "FAIL (agent code; verdict bug fixed)",
+     "Re-run 1: hidden acceptance 2/2; 1 unexpected success (stale xfail); python-developer "
+     "overlapped backend-developer and was stopped. Re-run 2: hidden acceptance 2/2; 3 "
+     "conflict retries all stayed on sonnet; no overlap; but the generated tests leave "
+     "SQLite connections open, so on Windows 61 of 85 tests fail at temp-dir cleanup "
+     "(WinError 32) and 1 remediation round did not fix it. The run printed SUCCESS "
+     "anyway - fixed. Archives: before-wf2-rerun/, before-wf2-rerun-2/."),
     ("wf3_bugfix", "Bug fix: paginate() off-by-one + regression test", "PASS",
      "Root cause found by 3 agents independently; minimal fix (removed + 1); Master tests "
      "passed; hidden acceptance passed."),
@@ -102,6 +102,17 @@ ISSUES = (
      "One agent records a known defect as a test while another agent fixes it.",
      "When the failing output reports an unexpected success / XPASS, the Master tells "
      "build-error-resolver to remove the marker instead of changing the code; tests added."),
+    ("HIGH", "FIXED", "Run reported SUCCESS while the final tests failed",
+     "wf2 re-run 2: '[TESTS] FAILED' then 'tests still failing after 1 remediation "
+     "round(s)', yet the verdict was SUCCESS and exit code 0.",
+     "OrchestrationReport.succeeded checked agent states only, never the test runs.",
+     "succeeded now also requires the last Master test run to pass; test added."),
+    ("MEDIUM", "OPEN", "Generated code leaks SQLite connections (fails on Windows)",
+     "wf2 re-run 2: 61 of 85 tests fail with PermissionError WinError 32 when temp "
+     "directories are removed; build-error-resolver misdiagnosed it as a temp-dir problem.",
+     "Agent output quality: connections not closed; Windows cannot delete open files.",
+     "Give agents the platform (OS) in their context and allow a second remediation "
+     "round; for now, review generated resource handling."),
     ("INFO", "NOTED", "Audit run contaminated by an unkilled runner",
      "13:07-13:19 logs archived in contaminated-13h07/; fixtures rebuilt and verified "
      "(project tests pass, hidden acceptance fails) before the clean run.",

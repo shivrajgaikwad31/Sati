@@ -1,7 +1,6 @@
 """SQLite-backed storage for tasks (standard library only)."""
-
 import sqlite3
-import threading
+from contextlib import closing
 
 MAX_TITLE_LENGTH = 200
 
@@ -14,8 +13,11 @@ CREATE TABLE IF NOT EXISTS tasks (
 """
 
 
-def validate_title(title):
-    """Return the trimmed title or raise ValueError."""
+def _to_task(row):
+    return {"id": row["id"], "title": row["title"], "done": bool(row["done"])}
+
+
+def _clean_title(title):
     if not isinstance(title, str):
         raise ValueError("title must be a string")
     cleaned = title.strip()
@@ -26,77 +28,68 @@ def validate_title(title):
     return cleaned
 
 
-def validate_done(done):
-    """Accept only real booleans (1, 0, "true" are rejected)."""
-    if not isinstance(done, bool):
-        raise ValueError("done must be a boolean")
-    return done
-
-
-def _to_task(row):
-    return {"id": row[0], "title": row[1], "done": bool(row[2])}
-
-
 class TaskRepository:
-    """CRUD operations over a single shared SQLite connection guarded by a lock."""
+    """CRUD operations for tasks. One short-lived connection per operation,
+    so it is safe to share across server threads. Use a file path (not
+    ':memory:', which would give each connection its own empty database)."""
 
-    def __init__(self, db_path=":memory:"):
-        self._lock = threading.Lock()
-        self._conn = sqlite3.connect(db_path, check_same_thread=False)
-        with self._lock, self._conn:
-            self._conn.execute(_SCHEMA)
+    def __init__(self, db_path):
+        self._db_path = str(db_path)
+        with self._connect() as conn:
+            conn.execute(_SCHEMA)
+
+    def _connect(self):
+        conn = sqlite3.connect(self._db_path, timeout=10)
+        conn.row_factory = sqlite3.Row
+        return conn
 
     def create(self, title, done=False):
-        title = validate_title(title)
-        done = validate_done(done)
-        with self._lock, self._conn:
-            cur = self._conn.execute(
+        title = _clean_title(title)
+        if not isinstance(done, bool):
+            raise ValueError("done must be a boolean")
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute(
                 "INSERT INTO tasks (title, done) VALUES (?, ?)", (title, int(done))
             )
             return {"id": cur.lastrowid, "title": title, "done": done}
 
     def get(self, task_id):
-        with self._lock:
-            row = self._conn.execute(
+        with closing(self._connect()) as conn:
+            row = conn.execute(
                 "SELECT id, title, done FROM tasks WHERE id = ?", (task_id,)
             ).fetchone()
         return _to_task(row) if row else None
 
     def list(self):
-        with self._lock:
-            rows = self._conn.execute(
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
                 "SELECT id, title, done FROM tasks ORDER BY id"
             ).fetchall()
         return [_to_task(r) for r in rows]
 
     def update(self, task_id, title=None, done=None):
-        """Change only the supplied fields. Returns the new task, or None if missing."""
-        new_title = validate_title(title) if title is not None else None
-        new_done = validate_done(done) if done is not None else None
-        with self._lock, self._conn:
-            row = self._conn.execute(
-                "SELECT id, title, done FROM tasks WHERE id = ?", (task_id,)
-            ).fetchone()
-            if row is None:
+        """Apply a partial update. Returns the updated task, or None if missing."""
+        assignments, params = [], []
+        if title is not None:
+            assignments.append("title = ?")
+            params.append(_clean_title(title))
+        if done is not None:
+            if not isinstance(done, bool):
+                raise ValueError("done must be a boolean")
+            assignments.append("done = ?")
+            params.append(int(done))
+        if not assignments:
+            return self.get(task_id)
+        # Column names above are fixed literals; values are parameterized.
+        sql = f"UPDATE tasks SET {', '.join(assignments)} WHERE id = ?"
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute(sql, (*params, task_id))
+            if cur.rowcount == 0:
                 return None
-            current = _to_task(row)
-            updated = {
-                "id": current["id"],
-                "title": current["title"] if new_title is None else new_title,
-                "done": current["done"] if new_done is None else new_done,
-            }
-            self._conn.execute(
-                "UPDATE tasks SET title = ?, done = ? WHERE id = ?",
-                (updated["title"], int(updated["done"]), task_id),
-            )
-            return updated
+        return self.get(task_id)
 
     def delete(self, task_id):
-        """Returns True if a row was removed."""
-        with self._lock, self._conn:
-            cur = self._conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+        """Returns True if a task was deleted, False if it did not exist."""
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
             return cur.rowcount > 0
-
-    def close(self):
-        with self._lock:
-            self._conn.close()

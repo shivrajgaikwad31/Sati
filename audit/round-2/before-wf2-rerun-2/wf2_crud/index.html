@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Tracker</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --surface: #fff; --text: #1b1f24; --muted: #5b6470;
+    --border: #d5d9df; --accent: #1f5fd1; --danger: #b3261e;
+    --space: 0.75rem; --radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 36rem; margin: 0 auto; padding: calc(var(--space) * 2) var(--space); }
+  form { display: flex; gap: var(--space); }
+  input[type=text] { flex: 1; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); font: inherit; }
+  button { padding: 0.5rem 0.9rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--danger); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  ul { list-style: none; padding: 0; margin: calc(var(--space) * 1.5) 0 0; }
+  li { display: flex; align-items: center; gap: var(--space); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem var(--space); margin-bottom: 0.5rem; }
+  li .title { flex: 1; overflow-wrap: anywhere; }
+  li.done .title { text-decoration: line-through; color: var(--muted); }
+  #status { min-height: 1.5rem; color: var(--danger); }
+  .empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tasks</h1>
+  <form id="add-form">
+    <label for="new-title" hidden>New task title</label>
+    <input id="new-title" type="text" maxlength="200" placeholder="What needs doing?" required autocomplete="off">
+    <button class="primary" type="submit">Add</button>
+  </form>
+  <p id="status" role="alert"></p>
+  <ul id="list" aria-live="polite"></ul>
+</main>
+<script>
+(function () {
+  "use strict";
+  var API = "/api/tasks";
+  var listEl = document.getElementById("list");
+  var statusEl = document.getElementById("status");
+  var form = document.getElementById("add-form");
+  var input = document.getElementById("new-title");
+
+  function showError(msg) { statusEl.textContent = msg || ""; }
+
+  async function api(path, options) {
+    var res = await fetch(API + path, Object.assign({
+      headers: { "Content-Type": "application/json" }
+    }, options));
+    if (res.status === 204) return null;
+    var data = null;
+    try { data = await res.json(); } catch (e) { /* non-JSON body */ }
+    if (!res.ok) {
+      throw new Error((data && data.error) || ("Request failed (" + res.status + ")"));
+    }
+    return data;
+  }
+
+  async function run(action) {
+    try { showError(""); await action(); }
+    catch (e) { showError(e.message); }
+    await load();
+  }
+
+  function render(tasks) {
+    listEl.replaceChildren();
+    if (!tasks.length) {
+      var empty = document.createElement("li");
+      empty.className = "empty";
+      empty.textContent = "No tasks yet.";
+      listEl.appendChild(empty);
+      return;
+    }
+    tasks.forEach(function (t) { listEl.appendChild(renderTask(t)); });
+  }
+
+  function renderTask(t) {
+    var li = document.createElement("li");
+    if (t.done) li.className = "done";
+
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = t.done === true;
+    box.setAttribute("aria-label", "Mark done: " + t.title);
+    box.addEventListener("change", function () {
+      run(function () {
+        return api("/" + t.id, { method: "PATCH", body: JSON.stringify({ done: box.checked }) });
+      });
+    });
+
+    var title = document.createElement("span");
+    title.className = "title";
+    title.textContent = t.title; // textContent: never interpret titles as HTML
+
+    var edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.setAttribute("aria-label", "Edit " + t.title);
+    edit.addEventListener("click", function () {
+      var next = window.prompt("Edit task", t.title);
+      if (next === null) return;
+      next = next.trim();
+      if (!next) { showError("Title cannot be empty."); return; }
+      run(function () {
+        return api("/" + t.id, { method: "PATCH", body: JSON.stringify({ title: next }) });
+      });
+    });
+
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "danger";
+    del.textContent = "Delete";
+    del.setAttribute("aria-label", "Delete " + t.title);
+    del.addEventListener("click", function () {
+      run(function () { return api("/" + t.id, { method: "DELETE" }); });
+    });
+
+    li.append(box, title, edit, del);
+    return li;
+  }
+
+  async function load() {
+    try { render(await api("")); }
+    catch (e) { showError(e.message); }
+  }
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var title = input.value.trim();
+    if (!title) { showError("Title cannot be empty."); return; }
+    run(async function () {
+      await api("", { method: "POST", body: JSON.stringify({ title: title }) });
+      input.value = "";
+    });
+    input.focus();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

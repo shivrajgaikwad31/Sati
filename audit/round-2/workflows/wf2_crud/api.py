@@ -1,220 +1,237 @@
-"""JSON API for tasks under /api/tasks, plus the static index.html (standard library only).
+"""JSON API for tasks plus the static frontend (standard library only).
 
-Run:  python api.py          (env: TASKS_DB=tasks.db, PORT=8000)
-Binds to 127.0.0.1 only; there is no authentication.
+Routes:
+  GET    /                    -> index.html
+  GET    /api/tasks           -> list (JSON array)
+  POST   /api/tasks           -> create (201 + Location)
+  GET    /api/tasks/<id>      -> fetch one
+  PUT    /api/tasks/<id>      -> partial update
+  PATCH  /api/tasks/<id>      -> partial update
+  DELETE /api/tasks/<id>      -> 204
+Errors: {"error": {"code": "...", "message": "..."}}
 """
-
 import json
+import logging
 import os
 import re
-import sys
-import traceback
+from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
 
-from tasks_repo import TaskRepository, validate_done, validate_title
+from tasks_repo import MAX_TITLE_LENGTH, TaskRepository
 
-COLLECTION_PATH = "/api/tasks"
-ITEM_PATH = re.compile(r"/api/tasks/(\d+)")
-INDEX_PATHS = ("/", "/index.html")
-INDEX_FILE = Path(__file__).with_name("index.html")
+LOG = logging.getLogger("tasks.api")
+INDEX_PATH = Path(__file__).with_name("index.html")
 MAX_BODY_BYTES = 64 * 1024
+COLLECTION_PATH = "/api/tasks"
+ITEM_RE = re.compile(r"^/api/tasks/(\d{1,18})$")
 ALLOWED_FIELDS = {"title", "done"}
-PAGE_CSP = (
-    "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-    "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
-)
 
 
 class ApiError(Exception):
-    def __init__(self, status, message):
+    def __init__(self, status, code, message, headers=None):
         super().__init__(message)
         self.status = status
+        self.code = code
         self.message = message
+        self.headers = headers or {}
 
 
-def _parse_fields(body, required):
-    """Validate a decoded JSON body; return a dict of validated fields."""
-    if not isinstance(body, dict):
-        raise ApiError(400, "request body must be a JSON object")
-    unknown = set(body) - ALLOWED_FIELDS
+def validate_payload(payload, require_title):
+    """Return a clean dict of fields; raise ApiError(400) on bad input."""
+    if not isinstance(payload, dict):
+        raise ApiError(400, "invalid_body", "Body must be a JSON object.")
+    unknown = set(payload) - ALLOWED_FIELDS
     if unknown:
-        raise ApiError(400, "unknown field(s): " + ", ".join(sorted(unknown)))
-    missing = [name for name in required if name not in body]
-    if missing:
-        raise ApiError(400, "missing field(s): " + ", ".join(missing))
-    try:
-        fields = {}
-        if "title" in body:
-            fields["title"] = validate_title(body["title"])
-        if "done" in body:
-            fields["done"] = validate_done(body["done"])
-    except ValueError as exc:
-        raise ApiError(400, str(exc)) from None
-    return fields
+        raise ApiError(400, "unknown_field",
+                       f"Unknown field(s): {', '.join(sorted(unknown))}.")
+    if not payload:
+        raise ApiError(400, "invalid_body", "Provide at least one of: title, done.")
+    clean = {}
+    if "title" in payload:
+        title = payload["title"]
+        if not isinstance(title, str) or not title.strip():
+            raise ApiError(400, "invalid_title", "title must be a non-empty string.")
+        if len(title.strip()) > MAX_TITLE_LENGTH:
+            raise ApiError(400, "invalid_title",
+                           f"title must be at most {MAX_TITLE_LENGTH} characters.")
+        clean["title"] = title.strip()
+    elif require_title:
+        raise ApiError(400, "invalid_title", "title is required.")
+    if "done" in payload:
+        if not isinstance(payload["done"], bool):
+            raise ApiError(400, "invalid_done", "done must be true or false.")
+        clean["done"] = payload["done"]
+    return clean
 
 
-def make_handler(repo):
-    class Handler(BaseHTTPRequestHandler):
-        server_version = "TaskTracker/1.0"
+class TaskHandler(BaseHTTPRequestHandler):
+    repo = None  # set by make_server
+    server_version = "TaskTracker/1.0"
 
-        # ---- plumbing -------------------------------------------------
-        def log_message(self, fmt, *args):
-            if not getattr(self.server, "quiet", False):
-                super().log_message(fmt, *args)
+    # ---- plumbing -------------------------------------------------------
+    def log_message(self, fmt, *args):
+        LOG.info("%s - %s", self.address_string(), fmt % args)
 
-        def _send(self, status, body=b"", content_type=None, extra=None):
-            self.send_response(status)
-            if status != 204:
-                self.send_header("Content-Type", content_type or "application/json")
-                self.send_header("Content-Length", str(len(body)))
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Cache-Control", "no-store")
-            for key, value in (extra or {}).items():
-                self.send_header(key, value)
-            self.end_headers()
-            if status != 204 and self.command != "HEAD":
-                self.wfile.write(body)
+    def _send(self, status, body=b"", content_type=None, headers=None):
+        self.send_response(status)
+        if content_type:
+            self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
 
-        def _json(self, status, payload, extra=None):
-            data = json.dumps(payload).encode("utf-8")
-            self._send(status, data, "application/json; charset=utf-8", extra)
+    def _send_json(self, status, data, headers=None):
+        body = json.dumps(data).encode("utf-8")
+        self._send(status, body, "application/json; charset=utf-8", headers)
 
-        def _read_json(self):
-            ctype = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
-            if ctype != "application/json":
-                raise ApiError(415, "Content-Type must be application/json")
-            raw_length = self.headers.get("Content-Length")
-            if raw_length is None:
-                raise ApiError(411, "Content-Length required")
-            try:
-                length = int(raw_length)
-            except ValueError:
-                raise ApiError(400, "invalid Content-Length") from None
-            if length < 0:
-                raise ApiError(400, "invalid Content-Length")
-            if length > MAX_BODY_BYTES:
-                raise ApiError(413, "request body too large")
-            try:
-                return json.loads(self._body.decode("utf-8"))
-            except (UnicodeDecodeError, ValueError, RecursionError):
-                raise ApiError(400, "request body is not valid JSON") from None
+    def _send_error_json(self, err):
+        self._send_json(err.status,
+                        {"error": {"code": err.code, "message": err.message}},
+                        err.headers)
 
-        def _consume_body(self):
-            """Read any small request body up front.
+    def _read_json(self):
+        raw_length = self.headers.get("Content-Length")
+        if raw_length is None:
+            raise ApiError(400, "invalid_body", "Request body is required.")
+        try:
+            length = int(raw_length)
+        except ValueError:
+            raise ApiError(400, "invalid_body", "Invalid Content-Length.")
+        if length < 0:
+            raise ApiError(400, "invalid_body", "Invalid Content-Length.")
+        if length > MAX_BODY_BYTES:
+            self.close_connection = True
+            raise ApiError(413, "payload_too_large",
+                           f"Body must be at most {MAX_BODY_BYTES} bytes.")
+        self._body_consumed = True
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raise ApiError(400, "invalid_json", "Body is not valid JSON.")
 
-            Replying (415, 405, 404...) while the body is still unread makes the
-            server close the socket with pending data, which resets the connection
-            on Windows before the client can read the response.
-            """
-            self._body = b""
-            try:
-                length = int(self.headers.get("Content-Length", "0"))
-            except ValueError:
-                return
-            if 0 < length <= MAX_BODY_BYTES:
-                self._body = self.rfile.read(length)
+    # ---- dispatch -------------------------------------------------------
+    def _drain_unread_body(self):
+        """Consume a small unread request body before replying with an error.
 
-        def _dispatch(self):
-            self._consume_body()
-            path = urlsplit(self.path).path
-            item = ITEM_PATH.fullmatch(path)
+        Replying without reading it can make Windows reset the connection
+        before the client reads the response (ConnectionAbortedError).
+        Oversized bodies are never read; the connection is closed instead.
+        """
+        if getattr(self, "_body_consumed", False):
+            return
+        self._body_consumed = True
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            self.close_connection = True
+            return
+        if 0 < length <= MAX_BODY_BYTES:
+            self.rfile.read(length)
+        elif length > MAX_BODY_BYTES:
+            self.close_connection = True
+
+    def _handle(self, method):
+        self._body_consumed = False
+        try:
+            path = self.path.split("?", 1)[0]
+            if path in ("/", "/index.html"):
+                return self._route_index(method)
             if path == COLLECTION_PATH:
-                routes, args = {"GET": self._list, "POST": self._create}, ()
-            elif item:
-                routes = {
-                    "GET": self._get,
-                    "PUT": self._replace,
-                    "PATCH": self._patch,
-                    "DELETE": self._delete,
-                }
-                args = (int(item.group(1)),)
-            elif path in INDEX_PATHS:
-                routes, args = {"GET": self._index}, ()
-            else:
-                return self._json(404, {"error": "not found"})
-            handler = routes.get(self.command)
-            if handler is None:
-                return self._json(
-                    405,
-                    {"error": "method not allowed"},
-                    {"Allow": ", ".join(routes)},
-                )
-            try:
-                handler(*args)
-            except ApiError as exc:
-                self._json(exc.status, {"error": exc.message})
-            except Exception:  # noqa: BLE001 - never leak internals to clients
-                traceback.print_exc(file=sys.stderr)
-                self._json(500, {"error": "internal server error"})
+                return self._route_collection(method)
+            match = ITEM_RE.match(path)
+            if match:
+                return self._route_item(method, int(match.group(1)))
+            raise ApiError(404, "not_found", "Not found.")
+        except ApiError as err:
+            self._drain_unread_body()
+            self._send_error_json(err)
+        except Exception:  # noqa: BLE001 - last-resort guard, details logged
+            LOG.exception("Unhandled error for %s %s", method, self.path)
+            self._send_error_json(ApiError(500, "internal_error",
+                                           "Internal server error."))
 
-        do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _dispatch
+    @staticmethod
+    def _check_method(method, allowed):
+        if method not in allowed:
+            raise ApiError(405, "method_not_allowed", "Method not allowed.",
+                           {"Allow": ", ".join(allowed)})
 
-        # ---- routes ---------------------------------------------------
-        def _index(self):
-            try:
-                page = INDEX_FILE.read_bytes()
-            except OSError:
-                raise ApiError(404, "index.html not found") from None
-            self._send(
-                200, page, "text/html; charset=utf-8", {"Content-Security-Policy": PAGE_CSP}
-            )
+    def _route_index(self, method):
+        self._check_method(method, ("GET",))
+        try:
+            body = INDEX_PATH.read_bytes()
+        except OSError:
+            raise ApiError(404, "not_found", "Frontend not found.")
+        self._send(200, body, "text/html; charset=utf-8")
 
-        def _list(self):
-            self._json(200, repo.list())
+    def _route_collection(self, method):
+        self._check_method(method, ("GET", "POST"))
+        if method == "GET":
+            return self._send_json(200, self.repo.list())
+        fields = validate_payload(self._read_json(), require_title=True)
+        task = self.repo.create(fields["title"], fields.get("done", False))
+        self._send_json(201, task, {"Location": f"{COLLECTION_PATH}/{task['id']}"})
 
-        def _create(self):
-            fields = _parse_fields(self._read_json(), required=("title",))
-            task = repo.create(fields["title"], fields.get("done", False))
-            self._json(201, task, {"Location": f"{COLLECTION_PATH}/{task['id']}"})
+    def _route_item(self, method, task_id):
+        self._check_method(method, ("GET", "PUT", "PATCH", "DELETE"))
+        if method == "GET":
+            return self._send_json(200, self._existing(task_id))
+        if method == "DELETE":
+            if not self.repo.delete(task_id):
+                raise ApiError(404, "not_found", "Task not found.")
+            return self._send(204)
+        fields = validate_payload(self._read_json(), require_title=False)
+        task = self.repo.update(task_id, **fields)
+        if task is None:
+            raise ApiError(404, "not_found", "Task not found.")
+        self._send_json(200, task)
 
-        def _get(self, task_id):
-            self._json(200, self._require(repo.get(task_id)))
+    def _existing(self, task_id):
+        task = self.repo.get(task_id)
+        if task is None:
+            raise ApiError(404, "not_found", "Task not found.")
+        return task
 
-        def _replace(self, task_id):
-            fields = _parse_fields(self._read_json(), required=("title", "done"))
-            self._json(200, self._require(repo.update(task_id, **fields)))
+    def do_GET(self):
+        self._handle("GET")
 
-        def _patch(self, task_id):
-            fields = _parse_fields(self._read_json(), required=())
-            if not fields:
-                raise ApiError(400, "provide at least one of: title, done")
-            self._json(200, self._require(repo.update(task_id, **fields)))
+    def do_POST(self):
+        self._handle("POST")
 
-        def _delete(self, task_id):
-            if not repo.delete(task_id):
-                raise ApiError(404, "task not found")
-            self._send(204)
+    def do_PUT(self):
+        self._handle("PUT")
 
-        @staticmethod
-        def _require(task):
-            if task is None:
-                raise ApiError(404, "task not found")
-            return task
+    def do_PATCH(self):
+        self._handle("PATCH")
 
-    return Handler
+    def do_DELETE(self):
+        self._handle("DELETE")
 
 
-def create_server(repo, host="127.0.0.1", port=0, quiet=False):
-    """Build (but do not start) a server. port=0 picks a free port."""
-    server = ThreadingHTTPServer((host, port), make_handler(repo))
-    server.daemon_threads = True
-    server.quiet = quiet
-    return server
+def make_server(repo, host="127.0.0.1", port=8000):
+    """Build a server bound to (host, port); port 0 picks a free port."""
+    handler = type("BoundTaskHandler", (TaskHandler,), {"repo": repo})
+    return ThreadingHTTPServer((host, port), handler)
 
 
 def main():
-    repo = TaskRepository(os.environ.get("TASKS_DB", "tasks.db"))
-    server = create_server(repo, port=int(os.environ.get("PORT", "8000")))
-    print(f"Serving on http://{server.server_address[0]}:{server.server_address[1]}/")
+    logging.basicConfig(level=logging.INFO)
+    db_path = os.environ.get("TASKS_DB", "tasks.db")
+    port = int(os.environ.get("PORT", "8000"))
+    server = make_server(TaskRepository(db_path), port=port)
+    print(f"Serving on http://127.0.0.1:{server.server_address[1]}/")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         server.server_close()
-        repo.close()
 
 
 if __name__ == "__main__":
