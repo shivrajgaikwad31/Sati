@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasks</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 2rem auto; padding: 0 1rem; }
+  form { display: flex; gap: .5rem; }
+  input[type=text] { flex: 1; padding: .4rem; }
+  ul { list-style: none; padding: 0; }
+  li { display: flex; align-items: center; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid #ddd; }
+  li span { flex: 1; }
+  li.done span { text-decoration: line-through; color: #777; }
+  #error { color: #b00020; min-height: 1.2em; }
+</style>
+</head>
+<body>
+<h1>Tasks</h1>
+<form id="form">
+  <input type="text" id="title" maxlength="200" placeholder="New task" aria-label="New task" required>
+  <button type="submit">Add</button>
+</form>
+<p id="error" role="alert"></p>
+<ul id="list"></ul>
+<script>
+const API = "/api/tasks";
+const list = document.getElementById("list");
+const errorEl = document.getElementById("error");
+
+async function call(url, opts) {
+  const res = await fetch(url, opts);
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Request failed (" + res.status + ")");
+  return data;
+}
+const json = (method, body) => ({
+  method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+});
+async function run(fn) {
+  try { errorEl.textContent = ""; await fn(); await load(); }
+  catch (e) { errorEl.textContent = e.message; }
+}
+
+async function load() {
+  const tasks = await call(API);
+  list.textContent = "";
+  for (const t of tasks) {
+    const li = document.createElement("li");
+    if (t.done) li.className = "done";
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = t.done;
+    cb.onchange = () => run(() => call(API + "/" + t.id, json("PATCH", { done: cb.checked })));
+    const span = document.createElement("span");
+    span.textContent = t.title;
+    const edit = document.createElement("button");
+    edit.textContent = "Edit";
+    edit.onclick = () => {
+      const title = prompt("Edit task", t.title);
+      if (title !== null) run(() => call(API + "/" + t.id, json("PATCH", { title })));
+    };
+    const del = document.createElement("button");
+    del.textContent = "Delete";
+    del.onclick = () => run(() => call(API + "/" + t.id, { method: "DELETE" }));
+    li.append(cb, span, edit, del);
+    list.append(li);
+  }
+}
+
+document.getElementById("form").onsubmit = (e) => {
+  e.preventDefault();
+  const input = document.getElementById("title");
+  run(async () => { await call(API, json("POST", { title: input.value })); input.value = ""; });
+};
+run(async () => {});
+</script>
+</body>
+</html>

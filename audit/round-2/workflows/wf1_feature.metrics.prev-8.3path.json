@@ -1,0 +1,152 @@
+{
+  "project": "wf1_feature",
+  "totals": {
+    "calls": 4,
+    "input_tokens": 18,
+    "output_tokens": 3981,
+    "cache_read_tokens": 56957,
+    "cache_write_tokens": 35358,
+    "cost_usd": 0.1339367,
+    "failures": 0,
+    "retries": 0,
+    "cache_hits": 0
+  },
+  "per_agent": {
+    "requirements-analyst": {
+      "calls": 1,
+      "input_tokens": 6,
+      "output_tokens": 879,
+      "cache_read_tokens": 10722,
+      "cache_write_tokens": 1735,
+      "cost_usd": 0.0142117,
+      "seconds": 10.861006199964322,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "python-developer": {
+      "calls": 1,
+      "input_tokens": 4,
+      "output_tokens": 972,
+      "cache_read_tokens": 13128,
+      "cache_write_tokens": 13531,
+      "cost_usd": 0.0448683,
+      "seconds": 9.053413500019815,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "unit-testing-agent": {
+      "calls": 1,
+      "input_tokens": 4,
+      "output_tokens": 1037,
+      "cache_read_tokens": 16561,
+      "cache_write_tokens": 10028,
+      "cost_usd": 0.0371041,
+      "seconds": 13.048777400050312,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "code-review-agent": {
+      "calls": 1,
+      "input_tokens": 4,
+      "output_tokens": 1093,
+      "cache_read_tokens": 16546,
+      "cache_write_tokens": 10064,
+      "cost_usd": 0.0377526,
+      "seconds": 14.736330799991265,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    }
+  },
+  "per_model": {
+    "anthropic/claude-sonnet-5-5": {
+      "calls": 4.0,
+      "input_tokens": 92333.0,
+      "output_tokens": 3981.0,
+      "cost_usd": 0.1339367,
+      "failures": 0.0
+    }
+  },
+  "cache_hit_rate": 0.0,
+  "peak_concurrency": 2,
+  "savings": {
+    "tokens_from_cache": 0,
+    "usd_from_cache": 0.0,
+    "usd_from_routing": 0.133937
+  },
+  "audit_log": [
+    {
+      "timestamp": "2026-11-29T13:03:45+00:00",
+      "kind": "allocation",
+      "agent_id": "requirements-analyst",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4410 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:03:56+00:00",
+      "kind": "allocation",
+      "agent_id": "python-developer",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4684 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:04:05+00:00",
+      "kind": "allocation",
+      "agent_id": "unit-testing-agent",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4714 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:04:05+00:00",
+      "kind": "allocation",
+      "agent_id": "code-review-agent",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4709 in / 4000 out, cap 32000"
+    }
+  ],
+  "budget": {
+    "total_tokens": 2000000,
+    "used_tokens": 96314,
+    "remaining_tokens": 1903686,
+    "reserve_tokens": 400000,
+    "essential_used_tokens": 68679,
+    "spent_usd": 0.133937,
+    "spend_limit_usd": null
+  },
+  "model_calls": 4,
+  "cache": {
+    "enabled": true,
+    "entries": 4,
+    "hits": 0,
+    "misses": 4
+  },
+  "agents": {
+    "requirements-analyst": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "python-developer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "unit-testing-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "code-review-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    }
+  }
+}

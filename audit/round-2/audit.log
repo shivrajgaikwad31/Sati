@@ -1,0 +1,80 @@
+batch 1: 20 agents (product-manager .. software-lifecycle-manager)
+  OPERATIONAL            product-manager
+  OPERATIONAL            requirements-analyst
+  OPERATIONAL            business-analyst
+  OPERATIONAL            user-researcher
+  OPERATIONAL            competitor-analyst
+  OPERATIONAL            market-researcher
+  OPERATIONAL            product-strategist
+  OPERATIONAL            stakeholder-liaison
+  OPERATIONAL            user-story-writer
+  OPERATIONAL            acceptance-criteria-author
+  OPERATIONAL            roadmap-planner
+  OPERATIONAL            pricing-strategist
+  OPERATIONAL            task-management-agent
+  OPERATIONAL            scope-management-agent
+  OPERATIONAL            risk-management-agent
+  OPERATIONAL            change-management-agent
+  OPERATIONAL            feasibility-analyst
+  OPERATIONAL            documentation-researcher
+  OPERATIONAL            product-acceptance-agent
+  OPERATIONAL            software-lifecycle-manager
+batch 2: 20 agents (software-architect .. ux-writer)
+  OPERATIONAL            software-architect
+  OPERATIONAL            solution-architect
+  OPERATIONAL            database-architect
+  OPERATIONAL            api-designer
+  OPERATIONAL            system-designer
+  OPERATIONAL            cloud-architect
+  OPERATIONAL            integration-architect
+  OPERATIONAL            event-driven-architect
+  OPERATIONAL            microservices-architect
+  OPERATIONAL            domain-modeler
+  OPERATIONAL            tech-stack-advisor
+  OPERATIONAL            scalability-planner
+  OPERATIONAL            frontend-architect
+  OPERATIONAL            architecture-compliance-reviewer
+  OPERATIONAL            ui-ux-designer
+  OPERATIONAL            interaction-designer
+  OPERATIONAL            visual-designer
+  OPERATIONAL            design-system-engineer
+  OPERATIONAL            accessibility-specialist
+  OPERATIONAL            ux-writer
+batch 3: 20 agents (prototyper .. backend-developer)
+  OPERATIONAL            prototyper
+  OPERATIONAL            information-architect
+  OPERATIONAL            motion-designer
+  OPERATIONAL            usability-tester
+  OPERATIONAL            brand-designer
+  BLOCKED                responsive-layout-specialist
+  BLOCKED                frontend-developer
+  BLOCKED                react-developer
+  BLOCKED                vue-developer
+  BLOCKED                angular-developer
+  BLOCKED                nextjs-developer
+  BLOCKED                svelte-developer
+  BLOCKED                css-specialist
+  BLOCKED                state-management-specialist
+  BLOCKED                web-performance-engineer
+  BLOCKED                typescript-developer
+  BLOCKED                pwa-developer
+  BLOCKED                frontend-i18n-specialist
+  BLOCKED                desktop-app-developer
+  BLOCKED                backend-developer
+usage limit or missing CLI detected: stopping; rerun later to resume
+OVERALL  █████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  45/202   22%
+         BLOCKED: 15  NOT TESTED: 142  OPERATIONAL: 45
+
+product            ████████████ 20/20
+architecture       ████████████ 14/14
+design             ███████████░ 11/12
+frontend           ░░░░░░░░░░░░  0/13
+backend            ░░░░░░░░░░░░  0/17
+data               ░░░░░░░░░░░░  0/14
+mobile             ░░░░░░░░░░░░  0/12
+ai                 ░░░░░░░░░░░░  0/15
+security           ░░░░░░░░░░░░  0/12
+quality            ░░░░░░░░░░░░  0/22
+devops             ░░░░░░░░░░░░  0/24
+code-quality       ░░░░░░░░░░░░  0/14
+docs-and-delivery  ░░░░░░░░░░░░  0/13

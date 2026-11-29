@@ -1,0 +1,23 @@
+batch 1: 20 agents (roadmap-planner .. prototyper)
+  OPERATIONAL            roadmap-planner
+  OPERATIONAL            pricing-strategist
+  OPERATIONAL            software-architect
+  OPERATIONAL            database-architect
+  OPERATIONAL            api-designer
+  OPERATIONAL            system-designer
+  OPERATIONAL            cloud-architect
+  OPERATIONAL            integration-architect
+  OPERATIONAL            event-driven-architect
+  OPERATIONAL            microservices-architect
+  OPERATIONAL            domain-modeler
+  OPERATIONAL            tech-stack-advisor
+  OPERATIONAL            scalability-planner
+  OPERATIONAL            ui-ux-designer
+  OPERATIONAL            interaction-designer
+  OPERATIONAL            visual-designer
+  OPERATIONAL            design-system-engineer
+  OPERATIONAL            accessibility-specialist
+  OPERATIONAL            ux-writer
+  OPERATIONAL            prototyper
+status: NOT TESTED 125, OPERATIONAL 31 (total 156)
+exit 0

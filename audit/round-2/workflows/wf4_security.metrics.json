@@ -1,0 +1,184 @@
+{
+  "project": "wf4_security",
+  "totals": {
+    "calls": 5,
+    "input_tokens": 20,
+    "output_tokens": 15171,
+    "cache_read_tokens": 38065,
+    "cache_write_tokens": 5294,
+    "cost_usd": 0.2736214,
+    "failures": 0,
+    "retries": 0,
+    "cache_hits": 0
+  },
+  "per_agent": {
+    "appsec-reviewer": {
+      "calls": 1,
+      "input_tokens": 6,
+      "output_tokens": 4503,
+      "cache_read_tokens": 12285,
+      "cache_write_tokens": 899,
+      "cost_usd": 0.097036,
+      "seconds": 51.45489619998261,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    },
+    "qa-manager": {
+      "calls": 1,
+      "input_tokens": 2,
+      "output_tokens": 4024,
+      "cache_read_tokens": 3057,
+      "cache_write_tokens": 1311,
+      "cost_usd": 0.0438272,
+      "seconds": 27.607782900042366,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "secrets-manager": {
+      "calls": 1,
+      "input_tokens": 4,
+      "output_tokens": 2309,
+      "cache_read_tokens": 7590,
+      "cache_write_tokens": 1785,
+      "cost_usd": 0.056639,
+      "seconds": 28.245041299960576,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    },
+    "backend-developer": {
+      "calls": 1,
+      "input_tokens": 2,
+      "output_tokens": 1871,
+      "cache_read_tokens": 3779,
+      "cache_write_tokens": 417,
+      "cost_usd": 0.0201344,
+      "seconds": 18.719859000004362,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "database-architect": {
+      "calls": 1,
+      "input_tokens": 6,
+      "output_tokens": 2464,
+      "cache_read_tokens": 11354,
+      "cache_write_tokens": 882,
+      "cost_usd": 0.0559848,
+      "seconds": 32.340477400051896,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    }
+  },
+  "per_model": {
+    "anthropic/claude-opus-5-5": {
+      "calls": 3.0,
+      "input_tokens": 34811.0,
+      "output_tokens": 9276.0,
+      "cost_usd": 0.2096598,
+      "failures": 0.0
+    },
+    "anthropic/claude-sonnet-5-5": {
+      "calls": 2.0,
+      "input_tokens": 8568.0,
+      "output_tokens": 5895.0,
+      "cost_usd": 0.0639616,
+      "failures": 0.0
+    }
+  },
+  "cache_hit_rate": 0.0,
+  "peak_concurrency": 2,
+  "savings": {
+    "tokens_from_cache": 0,
+    "usd_from_cache": 0.0,
+    "usd_from_routing": 0.063962
+  },
+  "audit_log": [
+    {
+      "timestamp": "2026-11-29T13:35:52+00:00",
+      "kind": "allocation",
+      "agent_id": "appsec-reviewer",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~4628 in / 8000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:36:43+00:00",
+      "kind": "allocation",
+      "agent_id": "qa-manager",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4768 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:37:11+00:00",
+      "kind": "allocation",
+      "agent_id": "secrets-manager",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~4900 in / 8000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:37:11+00:00",
+      "kind": "allocation",
+      "agent_id": "backend-developer",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4621 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:37:39+00:00",
+      "kind": "allocation",
+      "agent_id": "database-architect",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~4412 in / 8000 out, cap 32000"
+    }
+  ],
+  "budget": {
+    "total_tokens": 2000000,
+    "used_tokens": 58550,
+    "remaining_tokens": 1941450,
+    "reserve_tokens": 400000,
+    "essential_used_tokens": 37775,
+    "spent_usd": 0.273621,
+    "spend_limit_usd": null
+  },
+  "model_calls": 5,
+  "cache": {
+    "enabled": true,
+    "entries": 5,
+    "hits": 0,
+    "misses": 5
+  },
+  "agents": {
+    "appsec-reviewer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "qa-manager": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "secrets-manager": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "backend-developer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "database-architect": {
+      "state": "COMPLETED",
+      "attempts": 1
+    }
+  }
+}

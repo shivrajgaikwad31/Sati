@@ -1,0 +1,19 @@
+# Python build and cache output
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Test and coverage output
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Sati run state (result cache, decision records)
+.sati/
+
+# Local environment
+.env
+.venv/
+venv/

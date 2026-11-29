@@ -1,0 +1,185 @@
+Objective:     Implement a full-stack CRUD task tracker: a TaskRepository class in tasks_repo.py using sqlite3 (create, get, list, update, delete; tasks have id, title, done), a JSON API served from api.py under /api/tasks using only the standard library, and an index.html frontend that uses fetch() to call /api/tasks. Add tests.
+Complexity:    medium
+Technologies:  python
+Analyzer:      heuristic
+Activated:     9 of 202 agents (193 stay INACTIVE)
+
+Stage 1 - DISCOVERY (single)
+  - Requirements Analyst [standard]: matched: add, implement
+
+Stage 2 - DESIGN (parallel)
+  - Software Architect [deep]: multi-area change needs a design
+  - Api Designer [deep]: matched: api
+  - Design System Engineer [standard]: matched: library
+
+Stage 3 - BUILD (parallel)
+  - Frontend Developer [standard]: matched: frontend
+  - Backend Developer [standard]: matched: api
+
+Stage 4 - VERIFY (parallel)
+  - Unit Testing Agent [standard]: matched: testing, tests
+  - Integration Testing Agent [standard]: client and server must work together
+  - Code Review Agent [standard]: every code change is reviewed
+
+Estimate:      ~89,638 tokens, ~$0.7100 (budget 2,000,000)
+  requirements-analyst                 claude-sonnet-5-5    ~8,514
+  software-architect                   claude-opus-5-5      ~12,684
+  api-designer                         claude-opus-5-5      ~12,678
+  design-system-engineer               claude-sonnet-5-5    ~8,683
+  frontend-developer                   claude-sonnet-5-5    ~9,204
+  backend-developer                    claude-sonnet-5-5    ~9,208
+  unit-testing-agent                   claude-sonnet-5-5    ~9,557
+  integration-testing-agent            claude-sonnet-5-5    ~9,558
+  code-review-agent                    claude-sonnet-5-5    ~9,552
+
+Execution log
+  [SELECTED] requirements-analyst: selected by Master Agent
+  [SELECTED] software-architect: selected by Master Agent
+  [SELECTED] api-designer: selected by Master Agent
+  [SELECTED] design-system-engineer: selected by Master Agent
+  [SELECTED] frontend-developer: selected by Master Agent
+  [SELECTED] backend-developer: selected by Master Agent
+  [SELECTED] unit-testing-agent: selected by Master Agent
+  [SELECTED] integration-testing-agent: selected by Master Agent
+  [SELECTED] code-review-agent: selected by Master Agent
+  [QUEUED] requirements-analyst: dependencies satisfied
+  [ACTIVE] requirements-analyst: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] requirements-analyst: validating output
+  [COMPLETED] requirements-analyst: output accepted
+  [NOTE] no registered agent for 'QA/test execution to run the suite'
+  [NOTE] no registered agent for 'Security review if exposed beyond localhost'
+  [QUEUED] software-architect: dependencies satisfied
+  [QUEUED] api-designer: dependencies satisfied
+  [QUEUED] design-system-engineer: dependencies satisfied
+  [ACTIVE] software-architect: executing on claude-opus-5-5 (tier deep)
+  [ACTIVE] api-designer: executing on claude-opus-5-5 (tier deep)
+  [ACTIVE] design-system-engineer: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] software-architect: validating output
+  [COMPLETED] software-architect: auto-approved: architecture_change
+  [REVIEW] api-designer: validating output
+  [COMPLETED] api-designer: output accepted
+  [REVIEW] design-system-engineer: validating output
+  [COMPLETED] design-system-engineer: output accepted
+  [NOTE] no registered agent for 'QA/Test Engineer: add the contract tests in §6 and check the Requirements Analyst's code against §7'
+  [NOTE] no registered agent for 'Backend Python engineer to confirm api.py contract (PATCH vs PUT, list shape, error shape, serving index.html at /)'
+  [NOTE] no registered agent for 'QA/test engineer for test_tasks.py review and running the suite'
+  [SELECTED] appsec-reviewer: activated during reassessment
+  [QUEUED] frontend-developer: dependencies satisfied
+  [QUEUED] backend-developer: dependencies satisfied
+  [ACTIVE] frontend-developer: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] backend-developer: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] frontend-developer: validating output
+  [APPLIED] frontend-developer: 1 file(s): index.html
+  [COMPLETED] frontend-developer: output accepted
+  [REVIEW] backend-developer: validating output
+  [FAILED] backend-developer: edit conflict on index.html
+  [QUEUED] backend-developer: retrying failed task after 0.5s backoff
+  [ACTIVE] backend-developer: executing on claude-opus-5-5 (tier standard; attempt 2: escalated for reliability)
+  [REVIEW] backend-developer: validating output
+  [APPLIED] backend-developer: 4 file(s): api.py, tasks_repo.py, test_api.py, test_tasks_repo.py
+  [COMPLETED] backend-developer: auto-approved: security_decision
+  [NOTE] no registered agent for 'Backend Python developer to write tasks_repo.py and api.py to disk'
+  [NOTE] no registered agent for 'Test engineer for test_tasks.py and a browser/E2E check of index.html'
+  [NOTE] no registered agent for 'Security review of api.py (body-size limit, strict boolean check, localhost binding)'
+  [NOTE] no registered agent for 'security-reviewer (CSP for inline script in index.html, rate limiting)'
+  [QUEUED] unit-testing-agent: dependencies satisfied
+  [QUEUED] integration-testing-agent: dependencies satisfied
+  [QUEUED] code-review-agent: dependencies satisfied
+  [QUEUED] appsec-reviewer: dependencies satisfied
+  [ACTIVE] unit-testing-agent: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] integration-testing-agent: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] code-review-agent: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] appsec-reviewer: executing on claude-opus-5-5 (tier deep)
+  [REVIEW] unit-testing-agent: validating output
+  [APPLIED] unit-testing-agent: 1 file(s): test_frontend_contract.py
+  [COMPLETED] unit-testing-agent: output accepted
+  [REVIEW] integration-testing-agent: validating output
+  [APPLIED] integration-testing-agent: 1 file(s): test_integration.py
+  [COMPLETED] integration-testing-agent: output accepted
+  [REVIEW] code-review-agent: validating output
+  [COMPLETED] code-review-agent: output accepted
+  [REVIEW] appsec-reviewer: validating output
+  [APPLIED] appsec-reviewer: 1 file(s): test_security.py
+  [COMPLETED] appsec-reviewer: auto-approved: security_decision
+  [NOTE] no registered agent for 'Backend Developer: fix RecursionError handling and HEAD/OPTIONS handling in api.py'
+  [NOTE] no registered agent for 'Security review (CSP, rate limiting, request timeouts)'
+  [NOTE] no registered agent for 'QA/test runner: run the suite and measure coverage'
+  [NOTE] no registered agent for 'Backend Developer to fix D1–D5 in api.py'
+  [SELECTED] e2e-testing-agent: activated during reassessment
+  [QUEUED] e2e-testing-agent: dependencies satisfied
+  [ACTIVE] e2e-testing-agent: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] e2e-testing-agent: validating output
+  [APPLIED] e2e-testing-agent: 1 file(s): test_e2e_playwright.py
+  [COMPLETED] e2e-testing-agent: output accepted
+  [NOTE] no registered agent for 'Accessibility testing (axe) for the hidden label and keyboard flow'
+  [TESTS] python -m pytest -q: FAILED (exit 1) in 50.7s
+  [SELECTED] build-error-resolver: activated by the Master to fix failing tests
+  [QUEUED] build-error-resolver: dependencies satisfied
+  [ACTIVE] build-error-resolver: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] build-error-resolver: validating output
+  [APPLIED] build-error-resolver: 3 file(s): api.py, index.html, test_security.py
+  [COMPLETED] build-error-resolver: output accepted
+  [TESTS] python -m pytest -q: FAILED (exit 1) in 37.7s
+  [ESCALATION] master-orchestrator: tests still failing after 1 remediation round(s): python -m pytest -q
+
+Results
+  COMPLETED requirements-analyst (attempts 1): Read-only session, so I wrote the full code into the deliverable as four files: tasks_repo.py, api.py, index.html and test_tasks.py. Nothing was written to disk or run. Design: one sqlite3 connection guarded by a lock, because ThreadingHTTPServer is multithreaded. Titles are validated and `done` must be a boolean. Errors return JSON with 400, 404 or 405. Run the tests with `python -m unittest -v`.
+  COMPLETED software-architect (attempts 1): The workspace holds only README.md, and the Analyst's code was not passed to me, so I couldn't review it. I wrote the architecture and API contract it must meet: three layers, a single-origin stdlib server, a locked shared sqlite3 connection, strict validation and tests that never touch the network. Issues to check in that code: whether 1 counts as a boolean, body size limits, binding to localhost only, and DOM XSS in index.html.
+  COMPLETED api-designer (attempts 1): I wrote the API contract for /api/tasks: OpenAPI 3.0 YAML, status and error rules, validation rules and a test matrix. I only had the Requirements Analyst's summary, not their code, so their api.py still needs checking against the list in §7. The main decisions are strict validation (`done` must be a real true/false, unknown fields are rejected), a single error format, 201 with Location on create, 204 on delete, and PATCH for partial updates. Nothing was written to disk.
+  COMPLETED design-system-engineer (attempts 1): Wrote the design-token layer, component styles and fetch-based index.html. Nothing was written to disk or run (read-only session). Assumptions to check against api.py: update uses PATCH /api/tasks/<id> with {title?, done?}; list returns an array or {tasks:[...]}; errors return {"error": msg}. If api.py uses PUT, change one line in the script. Backend and tests are not mine.
+  COMPLETED frontend-developer (attempts 1): Wrote index.html to the project root. It was not run or browser-tested. I didn't write tasks_repo.py, api.py or tests, because the backend code never reached me. The page assumes PATCH /api/tasks/<id>, a list returned as an array or {tasks:[...]}, and errors as {"error": msg}. It also needs api.py to serve index.html at "/".
+  COMPLETED backend-developer (attempts 2): I wrote tasks_repo.py, api.py, test_tasks_repo.py and test_api.py. Nothing has been run because there's no shell here. api.py matches the existing index.html: PATCH for updates, the list as a plain array, errors as {"error": msg}, and index.html served at "/". It binds to 127.0.0.1 by default. Not done: a Content-Security-Policy, because index.html uses inline script and style, and rate limiting. The README wasn't updated.
+  COMPLETED unit-testing-agent (attempts 1): Reviewed the existing suites. They look thorough, but I could not run them. I added test_frontend_contract.py. It has static index.html checks (fetch to /api/tasks, no innerHTML-style sinks, only supported methods) and HTTP checks for loopback binding, 413 and 400 at the body limit, and a unicode title. Defects to report: deeply nested JSON likely gives 500, not 400. HEAD and OPTIONS return the stdlib HTML 501. No CSP or rate limiting.
+  COMPLETED integration-testing-agent (attempts 1): I added test_integration.py (real loopback HTTP, file-backed SQLite). Nothing was run. One test should fail on a real defect: deeply nested JSON (e.g. 20,000 "[") raises an uncaught RecursionError in parse_json_body, so the server returns 500 instead of 400. Other gaps: HEAD/OPTIONS return stdlib HTML 501, there's no CSP or rate limiting, and a slow body can hold a thread because there's no socket timeout. index.html has no innerHTML.
+  COMPLETED code-review-agent (attempts 1): Static review only (nothing run, no files changed). No CRITICAL or HIGH issues; approve. SQL is parameterized, validation is strict, CSRF is blocked by JSON-only Content-Type, frontend uses textContent. MEDIUM: oversized bodies unread (possible reset, no HTTP 413 test); no Host check/CSP (DNS rebinding); no socket timeout. LOW: HEAD/OPTIONS get 501 HTML, hidden label a11y, unhandled rejection on Escape, README. Coverage unverified.
+  COMPLETED appsec-reviewer (attempts 1): I reviewed all three files and found no critical issues. SQL is parameterized, index.html builds the page with text-only DOM calls, and there's no CORS. Requests need JSON (blocks cross-site form attacks), and errors don't leak details. There are five open defects, all in production code: no Host-header check (DNS rebinding), no socket timeout (stalled clients can tie up threads), two JSON-parsing cases that return 500, and no CSP. I added test_security.py; nothing was run.
+  COMPLETED e2e-testing-agent (attempts 1): Added test_e2e_playwright.py with 17 Playwright (Python, Chromium) tests. Nothing was run. The suite starts the real server on loopback with an in-memory DB. It skips if playwright or Chromium is missing. Coverage: add, blank input, toggle and reload, edit by Save/Enter/Escape, empty-edit error, delete, XSS-as-text, server and network error messages, API-to-UI, and no JS errors. Production code is untouched. Known open defects are not covered here. Risk: Escape-edit unhandled rejection.
+  COMPLETED build-error-resolver (attempts 1): Fixed the 3 failing tests by static analysis. I could not run them (no shell). (1) Deeply nested JSON gave 500: parse_json_body now catches ValueError and RecursionError. (2) Edit/Save e2e failures: the Edit button's click listener restarted edit mode on Save and replaced the save handler, so the page saved stale input. Fixed with a single click handler. (3) Removed two expectedFailure markers in test_security.py. Please rerun pytest.
+
+Files changed (applied after approval)
+  index.html
+  api.py
+  tasks_repo.py
+  test_api.py
+  test_tasks_repo.py
+  test_frontend_contract.py
+  test_integration.py
+  test_security.py
+  test_e2e_playwright.py
+
+Test run: python -m pytest -q -> FAILED (exit 1, 50.7s)
+
+Test run: python -m pytest -q -> FAILED (exit 1, 37.7s)
+  ESCALATION: master-orchestrator: tests still failing after 1 remediation round(s): python -m pytest -q
+
+SUCCESS - tokens in/out: 1248639/91950
+
+------------------------------------------------------------------------------
+OPTIMISATION DASHBOARD - project: wf2_crud
+------------------------------------------------------------------------------
+Tokens        in 95  out 91,950  cache-read 968,441  cache-write 280,103
+Budget        used 1,340,589 of 2,000,000 (reserve for essential checks 400,000)
+Spend         $2.3893
+Model calls   13  failed 0  retries 1  peak concurrency 4
+Cache         hit rate 0%  (0 hits / 13 misses)
+Savings       0 tokens and $0.0000 from cache; $1.0443 from model routing
+------------------------------------------------------------------------------
+agent                               model                calls    tokens    cost $     sec
+requirements-analyst                sonnet-5-5               1    10,575    0.0666    36.1
+software-architect                  opus-5-5                 1    17,115    0.0925    45.2
+api-designer                        opus-5-5                 1    19,049    0.1310    57.0
+design-system-engineer              sonnet-5-5               1    12,156    0.0387    21.8
+frontend-developer                  sonnet-5-5               1    33,861    0.0705    22.8
+backend-developer                   sonnet-5-5,opus-5-5      2   324,737    0.8097   232.8
+unit-testing-agent                  sonnet-5-5               1   133,655    0.1299    34.2
+integration-testing-agent           sonnet-5-5               1   174,485    0.1697    45.0
+code-review-agent                   sonnet-5-5               1   107,432    0.1431    41.7
+appsec-reviewer                     opus-5-5                 1   192,821    0.4792   111.4
+e2e-testing-agent                   sonnet-5-5               1    92,696    0.1168    30.8
+build-error-resolver                sonnet-5-5               1   222,007    0.1414    34.0
+------------------------------------------------------------------------------
+Calls by provider/model
+  anthropic/claude-sonnet-5-5        calls   9  tokens   836,471  $1.0443  failed 0
+  anthropic/claude-opus-5-5          calls   4  tokens   504,118  $1.3450  failed 0
+------------------------------------------------------------------------------
+metrics written to ..\wf2_crud.metrics.json

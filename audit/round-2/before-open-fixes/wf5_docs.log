@@ -1,0 +1,81 @@
+Objective:     Write technical documentation and a short user guide for notes_service.py as Markdown files in this project.
+Complexity:    low
+Technologies:  -
+Analyzer:      heuristic
+Activated:     2 of 202 agents (200 stay INACTIVE)
+
+Stage 1 - RELEASE (parallel)
+  - Documentation Agent [light]: matched: docs, documentation
+  - User Manual Writer [light]: matched: user-guide
+
+Estimate:      ~11,802 tokens, ~$0.0024 (budget 2,000,000)
+  documentation-agent                  claude-haiku-5-5     ~5,901
+  user-manual-writer                   claude-haiku-5-5     ~5,901
+
+Execution log
+  [SELECTED] documentation-agent: selected by Master Agent
+  [SELECTED] user-manual-writer: selected by Master Agent
+  [QUEUED] documentation-agent: dependencies satisfied
+  [QUEUED] user-manual-writer: dependencies satisfied
+  [ACTIVE] documentation-agent: executing on claude-haiku-5-5 (tier light)
+  [ACTIVE] user-manual-writer: executing on claude-haiku-5-5 (tier light)
+  [REVIEW] documentation-agent: validating output
+  [APPLIED] documentation-agent: 2 file(s): docs/notes_service.md, docs/notes_service_user_guide.md
+  [COMPLETED] documentation-agent: output accepted
+  [REVIEW] user-manual-writer: validating output
+  [FAILED] user-manual-writer: edit conflict on docs/notes_service_user_guide.md
+  [QUEUED] user-manual-writer: retrying failed task after 0.5s backoff
+  [ACTIVE] user-manual-writer: executing on claude-sonnet-5-5 (tier light; attempt 2: escalated for reliability)
+  [REVIEW] user-manual-writer: validating output
+  [COMPLETED] user-manual-writer: auto-approved: security_decision
+  [NOTE] no registered agent for 'Security reviewer: rotate the exposed API key and remove it from source'
+  [SELECTED] appsec-reviewer: activated during reassessment
+  [SELECTED] unit-testing-agent: activated during reassessment
+  [QUEUED] appsec-reviewer: dependencies satisfied
+  [QUEUED] unit-testing-agent: dependencies satisfied
+  [ACTIVE] appsec-reviewer: executing on claude-opus-5-5 (tier deep)
+  [ACTIVE] unit-testing-agent: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] appsec-reviewer: validating output
+  [APPLIED] appsec-reviewer: 2 file(s): docs/notes_service.md, docs/notes_service_user_guide.md
+  [COMPLETED] appsec-reviewer: auto-approved: security_decision
+  [REVIEW] unit-testing-agent: validating output
+  [APPLIED] unit-testing-agent: 1 file(s): test_notes_service.py
+  [COMPLETED] unit-testing-agent: output accepted
+  [NOTE] no registered agent for 'Technical writing (finish docs/notes_service.md and the user guide)'
+  [NOTE] no registered agent for 'Python development (fix the paginate and search_notes defects)'
+
+Results
+  COMPLETED documentation-agent (attempts 1): Wrote two Markdown docs in docs/: a technical reference (notes_service.md) and a short user guide (notes_service_user_guide.md). Documented findings from the code: hardcoded API_KEY (critical), SQL injection in search_notes (high), paginate returns page_size+1 items (medium), unclosed connections, and missing notes table creation. Docs describe these as known issues; no code was changed. Key value is not reproduced in the docs.
+  COMPLETED user-manual-writer (attempts 2): I checked both docs against notes_service.py and found no inaccuracies, so I made no edits. The reference covers dependencies, config, each function, the data model, known issues and recommended fixes. The guide covers setup, create, search, paginate, common problems and security notes. The code is unchanged. The exposed API key needs rotating, and the code defects need fixing by a developer.
+  COMPLETED appsec-reviewer (attempts 1): I fixed the security content in both docs. The SQL injection impact was overstated: it can read the whole database, but it can't change data. Added: searches with an apostrophe fail, `%`/`_` act as wildcards, XSS if notes are shown in HTML, and `notes.db` is unencrypted. Revoking the hardcoded key now comes before removing it. Production code is unchanged. Still open, for a person to decide: rotating the exposed API_KEY and the severity ratings.
+  COMPLETED unit-testing-agent (attempts 1): I added test_notes_service.py (13 pytest tests) and didn't run it. The Orchestrator runs the suite. I wrote no documentation; that belongs to a technical writer. Production code is unchanged. Four tests are strict xfail and document defects: SQL injection in search_notes, and paginate's off-by-one, which makes pages hold page_size+1 items and overlap. Also unfixed: hardcoded API_KEY, and connections that are never closed.
+
+Files changed (applied after approval)
+  docs/notes_service.md
+  docs/notes_service_user_guide.md
+  test_notes_service.py
+
+SUCCESS - tokens in/out: 266564/15669
+
+------------------------------------------------------------------------------
+OPTIMISATION DASHBOARD - project: wf5_docs
+------------------------------------------------------------------------------
+Tokens        in 33  out 15,669  cache-read 210,843  cache-write 55,688
+Budget        used 282,233 of 2,000,000 (reserve for essential checks 400,000)
+Spend         $0.2820
+Model calls   5  failed 0  retries 1  peak concurrency 2
+Cache         hit rate 0%  (0 hits / 5 misses)
+Savings       0 tokens and $0.0000 from cache; $0.3521 from model routing
+------------------------------------------------------------------------------
+agent                               model                calls    tokens    cost $     sec
+documentation-agent                 haiku-5-5                1    65,889    0.0032    19.0
+user-manual-writer                  haiku-5-5,sonnet-5-5     2   113,105    0.0540    33.5
+appsec-reviewer                     opus-5-5                 1    56,312    0.1671    45.2
+unit-testing-agent                  sonnet-5-5               1    46,927    0.0577    17.2
+------------------------------------------------------------------------------
+Calls by provider/model
+  anthropic/claude-haiku-5-5         calls   2  tokens   133,516  $0.0068  failed 0
+  anthropic/claude-sonnet-5-5        calls   2  tokens    92,405  $0.1080  failed 0
+  anthropic/claude-opus-5-5          calls   1  tokens    56,312  $0.1671  failed 0
+------------------------------------------------------------------------------
+metrics written to ..\wf5_docs.metrics.json

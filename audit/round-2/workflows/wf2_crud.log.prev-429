@@ -1,0 +1,139 @@
+Objective:     Implement a full-stack CRUD task tracker: a TaskRepository class in tasks_repo.py using sqlite3 (create, get, list, update, delete; tasks have id, title, done), a JSON API served from api.py under /api/tasks using only the standard library, and an index.html frontend that uses fetch() to call /api/tasks. Add tests.
+Complexity:    medium
+Technologies:  python
+Analyzer:      heuristic
+Activated:     9 of 202 agents (193 stay INACTIVE)
+
+Stage 1 - DISCOVERY (single)
+  - Requirements Analyst [standard]: matched: add, implement
+
+Stage 2 - DESIGN (parallel)
+  - Software Architect [deep]: multi-area change needs a design
+  - Api Designer [deep]: matched: api
+  - Design System Engineer [standard]: matched: library
+
+Stage 3 - BUILD (parallel)
+  - Frontend Developer [standard]: matched: frontend
+  - Backend Developer [standard]: matched: api
+
+Stage 4 - VERIFY (parallel)
+  - Unit Testing Agent [standard]: matched: testing, tests
+  - Integration Testing Agent [standard]: client and server must work together
+  - Code Review Agent [standard]: every code change is reviewed
+
+Estimate:      ~89,638 tokens, ~$0.7100 (budget 2,000,000)
+  requirements-analyst                 claude-sonnet-5-5    ~8,514
+  software-architect                   claude-opus-5-5      ~12,684
+  api-designer                         claude-opus-5-5      ~12,678
+  design-system-engineer               claude-sonnet-5-5    ~8,683
+  frontend-developer                   claude-sonnet-5-5    ~9,204
+  backend-developer                    claude-sonnet-5-5    ~9,208
+  unit-testing-agent                   claude-sonnet-5-5    ~9,557
+  integration-testing-agent            claude-sonnet-5-5    ~9,558
+  code-review-agent                    claude-sonnet-5-5    ~9,552
+
+Execution log
+  [SELECTED] requirements-analyst: selected by Master Agent
+  [SELECTED] software-architect: selected by Master Agent
+  [SELECTED] api-designer: selected by Master Agent
+  [SELECTED] design-system-engineer: selected by Master Agent
+  [SELECTED] frontend-developer: selected by Master Agent
+  [SELECTED] backend-developer: selected by Master Agent
+  [SELECTED] unit-testing-agent: selected by Master Agent
+  [SELECTED] integration-testing-agent: selected by Master Agent
+  [SELECTED] code-review-agent: selected by Master Agent
+  [QUEUED] requirements-analyst: dependencies satisfied
+  [ACTIVE] requirements-analyst: executing on claude-sonnet-5-5 (tier standard)
+  [FAILED] requirements-analyst: error: requirements-analyst: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [QUEUED] requirements-analyst: retrying failed task after 0.5s backoff
+  [ACTIVE] requirements-analyst: executing on claude-opus-5-5 (tier standard; attempt 2: escalated for reliability)
+  [FAILED] requirements-analyst: error: requirements-analyst: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [ESCALATION] requirements-analyst: repeated identical failure: requirements-analyst: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [STOPPED] requirements-analyst: repeated failure; escalated to Master Agent
+  [QUEUED] software-architect: dependencies satisfied
+  [QUEUED] api-designer: dependencies satisfied
+  [QUEUED] design-system-engineer: dependencies satisfied
+  [ACTIVE] software-architect: executing on claude-opus-5-5 (tier deep)
+  [ACTIVE] api-designer: executing on claude-opus-5-5 (tier deep)
+  [ACTIVE] design-system-engineer: executing on claude-sonnet-5-5 (tier standard)
+  [FAILED] software-architect: error: software-architect: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [FAILED] api-designer: error: api-designer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [FAILED] design-system-engineer: error: design-system-engineer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [QUEUED] software-architect: retrying failed task after 0.5s backoff
+  [QUEUED] api-designer: retrying failed task after 0.5s backoff
+  [QUEUED] design-system-engineer: retrying failed task after 0.5s backoff
+  [ACTIVE] software-architect: executing on claude-opus-5-5 (tier deep)
+  [ACTIVE] api-designer: executing on claude-opus-5-5 (tier deep)
+  [ACTIVE] design-system-engineer: executing on claude-opus-5-5 (tier standard; attempt 2: escalated for reliability)
+  [FAILED] software-architect: error: software-architect: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [FAILED] api-designer: error: api-designer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [FAILED] design-system-engineer: error: design-system-engineer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [ESCALATION] software-architect: repeated identical failure: software-architect: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [STOPPED] software-architect: repeated failure; escalated to Master Agent
+  [ESCALATION] api-designer: repeated identical failure: api-designer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [STOPPED] api-designer: repeated failure; escalated to Master Agent
+  [ESCALATION] design-system-engineer: repeated identical failure: design-system-engineer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [STOPPED] design-system-engineer: repeated failure; escalated to Master Agent
+  [QUEUED] frontend-developer: dependencies satisfied
+  [QUEUED] backend-developer: dependencies satisfied
+  [ACTIVE] frontend-developer: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] backend-developer: executing on claude-sonnet-5-5 (tier standard)
+  [FAILED] frontend-developer: error: frontend-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [FAILED] backend-developer: error: backend-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [QUEUED] frontend-developer: retrying failed task after 0.5s backoff
+  [QUEUED] backend-developer: retrying failed task after 0.5s backoff
+  [ACTIVE] frontend-developer: executing on claude-opus-5-5 (tier standard; attempt 2: escalated for reliability)
+  [ACTIVE] backend-developer: executing on claude-opus-5-5 (tier standard; attempt 2: escalated for reliability)
+  [FAILED] frontend-developer: error: frontend-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [FAILED] backend-developer: error: backend-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [ESCALATION] frontend-developer: repeated identical failure: frontend-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [STOPPED] frontend-developer: repeated failure; escalated to Master Agent
+  [ESCALATION] backend-developer: repeated identical failure: backend-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [STOPPED] backend-developer: repeated failure; escalated to Master Agent
+  [QUEUED] unit-testing-agent: dependencies satisfied
+  [QUEUED] integration-testing-agent: dependencies satisfied
+  [QUEUED] code-review-agent: dependencies satisfied
+  [ACTIVE] unit-testing-agent: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] integration-testing-agent: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] code-review-agent: executing on claude-sonnet-5-5 (tier standard)
+  [FAILED] unit-testing-agent: error: unit-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [FAILED] integration-testing-agent: error: integration-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [FAILED] code-review-agent: error: code-review-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [QUEUED] unit-testing-agent: retrying failed task after 0.5s backoff
+  [QUEUED] integration-testing-agent: retrying failed task after 0.5s backoff
+  [QUEUED] code-review-agent: retrying failed task after 0.5s backoff
+  [ACTIVE] unit-testing-agent: executing on claude-opus-5-5 (tier standard; attempt 2: escalated for reliability)
+  [ACTIVE] integration-testing-agent: executing on claude-opus-5-5 (tier standard; attempt 2: escalated for reliability)
+  [ACTIVE] code-review-agent: executing on claude-opus-5-5 (tier standard; attempt 2: escalated for reliability)
+  [FAILED] unit-testing-agent: error: unit-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [FAILED] integration-testing-agent: error: integration-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [FAILED] code-review-agent: error: code-review-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [ESCALATION] unit-testing-agent: repeated identical failure: unit-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [STOPPED] unit-testing-agent: repeated failure; escalated to Master Agent
+  [ESCALATION] integration-testing-agent: repeated identical failure: integration-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [STOPPED] integration-testing-agent: repeated failure; escalated to Master Agent
+  [ESCALATION] code-review-agent: repeated identical failure: code-review-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [STOPPED] code-review-agent: repeated failure; escalated to Master Agent
+
+Results
+  STOPPED   requirements-analyst (attempts 2): requirements-analyst: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  STOPPED   software-architect (attempts 2): software-architect: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  STOPPED   api-designer (attempts 2): api-designer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  STOPPED   design-system-engineer (attempts 2): design-system-engineer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  STOPPED   frontend-developer (attempts 2): frontend-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  STOPPED   backend-developer (attempts 2): backend-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  STOPPED   unit-testing-agent (attempts 2): unit-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  STOPPED   integration-testing-agent (attempts 2): integration-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  STOPPED   code-review-agent (attempts 2): code-review-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  ESCALATION: requirements-analyst: repeated identical failure: requirements-analyst: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  ESCALATION: software-architect: repeated identical failure: software-architect: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  ESCALATION: api-designer: repeated identical failure: api-designer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  ESCALATION: design-system-engineer: repeated identical failure: design-system-engineer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  ESCALATION: frontend-developer: repeated identical failure: frontend-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  ESCALATION: backend-developer: repeated identical failure: backend-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  ESCALATION: unit-testing-agent: repeated identical failure: unit-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  ESCALATION: integration-testing-agent: repeated identical failure: integration-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  ESCALATION: code-review-agent: repeated identical failure: code-review-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+
+INCOMPLETE - tokens in/out: 82064/0
+metrics written to ..\wf2_crud.metrics.json

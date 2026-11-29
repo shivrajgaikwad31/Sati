@@ -1,0 +1,210 @@
+batch 1: 20 agents (responsive-layout-specialist .. java-spring-developer)
+  OPERATIONAL            responsive-layout-specialist
+  OPERATIONAL            frontend-developer
+  OPERATIONAL            react-developer
+  OPERATIONAL            vue-developer
+  OPERATIONAL            angular-developer
+  OPERATIONAL            nextjs-developer
+  OPERATIONAL            svelte-developer
+  OPERATIONAL            css-specialist
+  OPERATIONAL            state-management-specialist
+  OPERATIONAL            web-performance-engineer
+  OPERATIONAL            typescript-developer
+  OPERATIONAL            pwa-developer
+  OPERATIONAL            frontend-i18n-specialist
+  OPERATIONAL            desktop-app-developer
+  OPERATIONAL            backend-developer
+  OPERATIONAL            python-developer
+  OPERATIONAL            fastapi-developer
+  OPERATIONAL            django-developer
+  OPERATIONAL            node-developer
+  OPERATIONAL            java-spring-developer
+batch 2: 20 agents (go-developer .. search-engineer)
+  OPERATIONAL            go-developer
+  OPERATIONAL            rust-developer
+  OPERATIONAL            dotnet-developer
+  OPERATIONAL            php-developer
+  OPERATIONAL            graphql-developer
+  OPERATIONAL            realtime-websocket-developer
+  PARTIALLY OPERATIONAL  full-stack-developer
+  OPERATIONAL            api-developer
+  OPERATIONAL            integration-developer
+  OPERATIONAL            code-generator
+  PARTIALLY OPERATIONAL  feature-implementer
+  OPERATIONAL            database-engineer
+  OPERATIONAL            data-migration-agent
+  OPERATIONAL            sql-optimizer
+  OPERATIONAL            data-pipeline-agent
+  OPERATIONAL            etl-engineer
+  OPERATIONAL            data-warehouse-engineer
+  OPERATIONAL            nosql-specialist
+  OPERATIONAL            cache-engineer
+  OPERATIONAL            search-engineer
+batch 3: 20 agents (data-modeler .. llm-integration-engineer)
+  OPERATIONAL            data-modeler
+  OPERATIONAL            analytics-engineer
+  OPERATIONAL            stream-processing-engineer
+  OPERATIONAL            data-validation-agent
+  OPERATIONAL            database-monitoring-agent
+  OPERATIONAL            mobile-app-developer
+  OPERATIONAL            ios-developer
+  OPERATIONAL            android-developer
+  OPERATIONAL            flutter-developer
+  OPERATIONAL            react-native-developer
+  OPERATIONAL            mobile-ui-specialist
+  OPERATIONAL            push-notification-engineer
+  OPERATIONAL            offline-sync-engineer
+  PARTIALLY OPERATIONAL  app-store-release-agent
+  OPERATIONAL            mobile-performance-engineer
+  OPERATIONAL            wearables-developer
+  OPERATIONAL            mobile-security-specialist
+  OPERATIONAL            ml-engineer
+  OPERATIONAL            mlops-agent
+  OPERATIONAL            llm-integration-engineer
+batch 4: 20 agents (prompt-engineer .. compliance-officer)
+  OPERATIONAL            prompt-engineer
+  OPERATIONAL            rag-engineer
+  OPERATIONAL            data-scientist
+  OPERATIONAL            model-evaluator
+  OPERATIONAL            computer-vision-engineer
+  OPERATIONAL            nlp-engineer
+  OPERATIONAL            recommendation-engineer
+  OPERATIONAL            feature-store-engineer
+  OPERATIONAL            ai-safety-reviewer
+  PARTIALLY OPERATIONAL  multi-agent-systems-engineer
+  OPERATIONAL            mcp-integration-engineer
+  OPERATIONAL            model-monitoring-agent
+  OPERATIONAL            authentication-authorisation-agent
+  OPERATIONAL            api-security-agent
+  OPERATIONAL            appsec-reviewer
+  OPERATIONAL            penetration-tester
+  OPERATIONAL            threat-modeler
+  OPERATIONAL            secrets-manager
+  OPERATIONAL            dependency-auditor
+  OPERATIONAL            compliance-officer
+batch 5: 20 agents (privacy-engineer .. functional-tester)
+  OPERATIONAL            privacy-engineer
+  OPERATIONAL            cryptography-specialist
+  OPERATIONAL            cloud-security-engineer
+  OPERATIONAL            incident-responder
+  OPERATIONAL            qa-manager
+  OPERATIONAL            unit-testing-agent
+  OPERATIONAL            integration-testing-agent
+  OPERATIONAL            e2e-testing-agent
+  OPERATIONAL            performance-tester
+  OPERATIONAL            load-tester
+  OPERATIONAL            regression-tester
+  OPERATIONAL            test-automation-engineer
+  OPERATIONAL            contract-tester
+  OPERATIONAL            visual-regression-tester
+  OPERATIONAL            mutation-tester
+  OPERATIONAL            test-data-engineer
+  OPERATIONAL            qa-analyst
+  OPERATIONAL            test-case-generator
+  OPERATIONAL            manual-tester
+  OPERATIONAL            functional-tester
+batch 6: 20 agents (selenium-automation-engineer .. environment-config-agent)
+  OPERATIONAL            selenium-automation-engineer
+  OPERATIONAL            compatibility-tester
+  OPERATIONAL            cross-browser-tester
+  OPERATIONAL            bug-detector
+  OPERATIONAL            bug-reporter
+  OPERATIONAL            test-coverage-analyst
+  OPERATIONAL            devops-engineer
+  OPERATIONAL            docker-agent
+  OPERATIONAL            kubernetes-agent
+  OPERATIONAL            ci-cd-engineer
+  OPERATIONAL            terraform-agent
+  OPERATIONAL            cloud-deployment-agent
+  OPERATIONAL            site-reliability-engineer
+  OPERATIONAL            monitoring-agent
+  OPERATIONAL            logging-agent
+  OPERATIONAL            release-manager
+  OPERATIONAL            cost-optimisation-agent
+  OPERATIONAL            backup-recovery-agent
+  OPERATIONAL            build-automation-engineer
+  OPERATIONAL            environment-config-agent
+batch 7: 20 agents (version-control-agent .. concurrency-reviewer)
+  OPERATIONAL            version-control-agent
+  OPERATIONAL            git-management-agent
+  OPERATIONAL            rollback-manager
+  OPERATIONAL            error-monitoring-agent
+  OPERATIONAL            root-cause-analyst
+  OPERATIONAL            resource-utilisation-analyst
+  OPERATIONAL            automated-maintenance-agent
+  OPERATIONAL            deployment-readiness-reviewer
+  OPERATIONAL            release-approval-agent
+  BLOCKED                production-validation-agent
+  BLOCKED                code-review-agent
+  BLOCKED                refactoring-agent
+  BLOCKED                static-analysis-agent
+  BLOCKED                build-error-resolver
+  BLOCKED                dead-code-cleaner
+  BLOCKED                performance-optimiser
+  BLOCKED                dependency-upgrader
+  BLOCKED                code-standards-enforcer
+  BLOCKED                type-safety-reviewer
+  BLOCKED                concurrency-reviewer
+usage limit or missing CLI detected: stopping; rerun later to resume
+OVERALL  ██████████████████████████████████░░░░░░ 174/202   86%
+         BLOCKED: 11  NOT TESTED: 17  OPERATIONAL: 170  PARTIALLY OPERATIONAL: 4
+
+product            ████████████ 20/20
+architecture       ████████████ 14/14
+design             ████████████ 12/12
+frontend           ████████████ 13/13
+backend            ████████████ 17/17
+data               ████████████ 14/14
+mobile             ████████████ 12/12
+ai                 ████████████ 15/15
+security           ████████████ 12/12
+quality            ████████████ 22/22
+devops             ████████████ 23/24
+code-quality       ░░░░░░░░░░░░  0/14
+docs-and-delivery  ░░░░░░░░░░░░  0/13
+batch 1: 20 agents (production-validation-agent .. onboarding-guide-writer)
+  OPERATIONAL            production-validation-agent
+  OPERATIONAL            code-review-agent
+  OPERATIONAL            refactoring-agent
+  OPERATIONAL            static-analysis-agent
+  OPERATIONAL            build-error-resolver
+  OPERATIONAL            dead-code-cleaner
+  OPERATIONAL            performance-optimiser
+  OPERATIONAL            dependency-upgrader
+  OPERATIONAL            code-standards-enforcer
+  OPERATIONAL            type-safety-reviewer
+  OPERATIONAL            concurrency-reviewer
+  OPERATIONAL            error-handling-reviewer
+  OPERATIONAL            legacy-modernisation-agent
+  PARTIALLY OPERATIONAL  technical-debt-analyst
+  OPERATIONAL            code-commenter
+  OPERATIONAL            documentation-agent
+  OPERATIONAL            api-docs-writer
+  OPERATIONAL            technical-writer
+  OPERATIONAL            changelog-writer
+  OPERATIONAL            onboarding-guide-writer
+batch 2: 8 agents (architecture-decision-recorder .. user-manual-writer)
+  OPERATIONAL            architecture-decision-recorder
+  OPERATIONAL            knowledge-base-curator
+  OPERATIONAL            localisation-agent
+  OPERATIONAL            seo-specialist
+  OPERATIONAL            project-manager
+  OPERATIONAL            scrum-master
+  OPERATIONAL            support-runbook-writer
+  PARTIALLY OPERATIONAL  user-manual-writer
+OVERALL  ████████████████████████████████████████ 202/202  100%
+         OPERATIONAL: 196  PARTIALLY OPERATIONAL: 6
+
+product            ████████████ 20/20
+architecture       ████████████ 14/14
+design             ████████████ 12/12
+frontend           ████████████ 13/13
+backend            ████████████ 17/17
+data               ████████████ 14/14
+mobile             ████████████ 12/12
+ai                 ████████████ 15/15
+security           ████████████ 12/12
+quality            ████████████ 22/22
+devops             ████████████ 24/24
+code-quality       ████████████ 14/14
+docs-and-delivery  ████████████ 13/13

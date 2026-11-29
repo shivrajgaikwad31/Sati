@@ -1,0 +1,72 @@
+Objective:     Add a count_by_tag() method to NoteStore in notes.py that returns a dict mapping each tag to how many notes have it. Add a unit test.
+Complexity:    low
+Technologies:  python
+Analyzer:      heuristic
+Activated:     4 of 202 agents (198 stay INACTIVE)
+
+Stage 1 - DISCOVERY (single)
+  - Requirements Analyst [standard]: matched: add
+
+Stage 2 - BUILD (single)
+  - Python Developer [standard]: matched: python
+
+Stage 3 - VERIFY (parallel)
+  - Unit Testing Agent [standard]: matched: testing
+  - Code Review Agent [standard]: every code change is reviewed
+
+Estimate:      ~34,515 tokens, ~$0.1970 (budget 2,000,000)
+  requirements-analyst                 claude-sonnet-5-5    ~8,410
+  python-developer                     claude-sonnet-5-5    ~8,576
+  unit-testing-agent                   claude-sonnet-5-5    ~8,767
+  code-review-agent                    claude-sonnet-5-5    ~8,762
+
+Execution log
+  [SELECTED] requirements-analyst: selected by Master Agent
+  [SELECTED] python-developer: selected by Master Agent
+  [SELECTED] unit-testing-agent: selected by Master Agent
+  [SELECTED] code-review-agent: selected by Master Agent
+  [QUEUED] requirements-analyst: dependencies satisfied
+  [ACTIVE] requirements-analyst: executing on claude-sonnet-5-5 (tier standard)
+  [FAILED] requirements-analyst: error: requirements-analyst: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [QUEUED] requirements-analyst: retrying failed task after 0.5s backoff
+  [ACTIVE] requirements-analyst: executing on claude-opus-5-5 (tier standard; attempt 2: escalated for reliability)
+  [FAILED] requirements-analyst: error: requirements-analyst: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [ESCALATION] requirements-analyst: repeated identical failure: requirements-analyst: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [STOPPED] requirements-analyst: repeated failure; escalated to Master Agent
+  [QUEUED] python-developer: dependencies satisfied
+  [ACTIVE] python-developer: executing on claude-sonnet-5-5 (tier standard)
+  [FAILED] python-developer: error: python-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [QUEUED] python-developer: retrying failed task after 0.5s backoff
+  [ACTIVE] python-developer: executing on claude-opus-5-5 (tier standard; attempt 2: escalated for reliability)
+  [FAILED] python-developer: error: python-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [ESCALATION] python-developer: repeated identical failure: python-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [STOPPED] python-developer: repeated failure; escalated to Master Agent
+  [QUEUED] unit-testing-agent: dependencies satisfied
+  [QUEUED] code-review-agent: dependencies satisfied
+  [ACTIVE] unit-testing-agent: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] code-review-agent: executing on claude-sonnet-5-5 (tier standard)
+  [FAILED] unit-testing-agent: error: unit-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [FAILED] code-review-agent: error: code-review-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [QUEUED] unit-testing-agent: retrying failed task after 0.5s backoff
+  [QUEUED] code-review-agent: retrying failed task after 0.5s backoff
+  [ACTIVE] unit-testing-agent: executing on claude-opus-5-5 (tier standard; attempt 2: escalated for reliability)
+  [ACTIVE] code-review-agent: executing on claude-opus-5-5 (tier standard; attempt 2: escalated for reliability)
+  [FAILED] unit-testing-agent: error: unit-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [FAILED] code-review-agent: error: code-review-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [ESCALATION] unit-testing-agent: repeated identical failure: unit-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [STOPPED] unit-testing-agent: repeated failure; escalated to Master Agent
+  [ESCALATION] code-review-agent: repeated identical failure: code-review-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  [STOPPED] code-review-agent: repeated failure; escalated to Master Agent
+
+Results
+  STOPPED   requirements-analyst (attempts 2): requirements-analyst: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  STOPPED   python-developer (attempts 2): python-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  STOPPED   unit-testing-agent (attempts 2): unit-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  STOPPED   code-review-agent (attempts 2): code-review-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  ESCALATION: requirements-analyst: repeated identical failure: requirements-analyst: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  ESCALATION: python-developer: repeated identical failure: python-developer: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  ESCALATION: unit-testing-agent: repeated identical failure: unit-testing-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+  ESCALATION: code-review-agent: repeated identical failure: code-review-agent: Claude Code reported 429: You've hit your session limit · resets 4:30am (Europe/London)
+
+INCOMPLETE - tokens in/out: 36608/0
+metrics written to ..\wf1_feature.metrics.json

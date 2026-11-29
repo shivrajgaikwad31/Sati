@@ -1,0 +1,60 @@
+Objective:     Assess notes_service.py for security vulnerabilities and give evidence-based findings with remediation recommendations. Do not change any code.
+Complexity:    low
+Technologies:  -
+Analyzer:      heuristic
+Activated:     1 of 202 agents (201 stay INACTIVE)
+
+Stage 1 - VERIFY (single)
+  - Appsec Reviewer [deep]: matched: security, vulnerability
+
+Estimate:      ~12,432 tokens, ~$0.1777 (budget 2,000,000)
+  appsec-reviewer                      claude-opus-5-5      ~12,432
+
+Execution log
+  [SELECTED] appsec-reviewer: selected by Master Agent
+  [QUEUED] appsec-reviewer: dependencies satisfied
+  [ACTIVE] appsec-reviewer: executing on claude-opus-5-5 (tier deep)
+  [REVIEW] appsec-reviewer: validating output
+  [COMPLETED] appsec-reviewer: auto-approved: security_decision, external_communication
+  [NOTE] no registered agent for 'Secrets management / DevOps (key rotation, secret scanning in CI)'
+  [SELECTED] backend-developer: activated during reassessment
+  [QUEUED] backend-developer: dependencies satisfied
+  [ACTIVE] backend-developer: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] backend-developer: validating output
+  [COMPLETED] backend-developer: auto-approved: security_decision
+  [NOTE] no registered agent for 'Security engineer for secret rotation and git history purge'
+  [SELECTED] database-architect: activated during reassessment
+  [QUEUED] database-architect: dependencies satisfied
+  [ACTIVE] database-architect: executing on claude-opus-5-5 (tier deep)
+  [REVIEW] database-architect: validating output
+  [COMPLETED] database-architect: auto-approved: security_decision, architecture_change
+  [NOTE] no registered agent for 'Security engineer / secrets management (key rotation, secret scanning)'
+  [NOTE] no registered agent for 'Backend/API engineer (authentication and ownership checks in callers, output encoding)'
+
+Results
+  COMPLETED appsec-reviewer (attempts 1): I found 2 high-severity issues in notes_service.py: SQL injection in search_notes (line 13), and a hardcoded live billing API key (line 3) that should be treated as leaked. There are also lower-severity problems: connections are never closed, paginate returns 11 items and accepts negative pages, and nothing checks who can read which notes. I changed no code. I drafted pytest tests; the injection and secret tests fail until the fixes land. Rotating the key needs human approval.
+  COMPLETED backend-developer (attempts 1): Found 5 issues in notes_service.py: SQL injection in search_notes (high), hardcoded API key (high), paginate off-by-one that returns an extra row, unclosed DB connections, and no input validation or authorization. No code changed. I reviewed only the excerpt provided.
+  COMPLETED database-architect (attempts 1): I reviewed notes_service.py (28 lines) without changing it. It has 2 critical problems: SQL injection in search_notes (line 13) and a live API key written into the code (line 3). There are 4 lesser ones: notes have no owner, so any search returns everyone's notes; paginate returns one extra row; connections are never closed; and inputs are not checked. Rotating the key needs a human to approve it. The file doesn't define the notes table, so I couldn't check the schema.
+
+SUCCESS - tokens in/out: 29619/9236
+
+------------------------------------------------------------------------------
+OPTIMISATION DASHBOARD - project: wf4_security
+------------------------------------------------------------------------------
+Tokens        in 14  out 9,236  cache-read 26,266  cache-write 3,339
+Budget        used 38,855 of 2,000,000 (reserve for essential checks 400,000)
+Spend         $0.1872
+Model calls   3  failed 0  retries 0  peak concurrency 1
+Cache         hit rate 0%  (0 hits / 3 misses)
+Savings       0 tokens and $0.0000 from cache; $0.0195 from model routing
+------------------------------------------------------------------------------
+agent                               model                calls    tokens    cost $     sec
+appsec-reviewer                     opus-5-5                 1    18,156    0.1062    52.0
+backend-developer                   sonnet-5-5               1     5,834    0.0195    13.5
+database-architect                  opus-5-5                 1    14,865    0.0616    31.7
+------------------------------------------------------------------------------
+Calls by provider/model
+  anthropic/claude-opus-5-5          calls   2  tokens    33,021  $0.1678  failed 0
+  anthropic/claude-sonnet-5-5        calls   1  tokens     5,834  $0.0195  failed 0
+------------------------------------------------------------------------------
+metrics written to ..\wf4_security.metrics.json

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasks</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --surface: #fff; --text: #1c2330; --muted: #6b7380;
+    --border: #d9dde3; --accent: #2457d6; --danger: #b3261e;
+    --radius: 8px; --space: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 600px; margin: 0 auto; padding: 24px var(--space); }
+  h1 { margin: 0 0 var(--space); font-size: 1.5rem; }
+  form { display: flex; gap: 8px; margin-bottom: var(--space); }
+  input[type="text"] { flex: 1; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); font: inherit; }
+  button { padding: 8px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .6; cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  li { display: flex; align-items: center; gap: 8px; padding: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  li .title { flex: 1; overflow-wrap: anywhere; }
+  li.done .title { text-decoration: line-through; color: var(--muted); }
+  li input[type="text"] { padding: 6px; }
+  #status { min-height: 1.4em; margin: var(--space) 0; color: var(--muted); }
+  #status.error { color: var(--danger); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tasks</h1>
+  <form id="add-form">
+    <label for="new-title" hidden>New task title</label>
+    <input id="new-title" type="text" maxlength="200" placeholder="What needs doing?" required autocomplete="off">
+    <button class="primary" type="submit">Add</button>
+  </form>
+  <p id="status" role="status" aria-live="polite"></p>
+  <ul id="list"></ul>
+</main>
+<script>
+(() => {
+  "use strict";
+  const API = "/api/tasks";
+  const listEl = document.getElementById("list");
+  const statusEl = document.getElementById("status");
+  const form = document.getElementById("add-form");
+  const input = document.getElementById("new-title");
+
+  // Edit button -> save callback while that row is in edit mode.
+  const saveHandlers = new WeakMap();
+
+  function setStatus(msg, isError = false) {
+    statusEl.textContent = msg;
+    statusEl.className = isError ? "error" : "";
+  }
+
+  async function request(path, options = {}) {
+    const init = { ...options, headers: { Accept: "application/json" } };
+    if (options.body !== undefined) {
+      init.headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(options.body);
+    }
+    let res;
+    try {
+      res = await fetch(path, init);
+    } catch (e) {
+      throw new Error("Network error: server unreachable");
+    }
+    if (res.status === 204) return null;
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* non-JSON body */ }
+    if (!res.ok) {
+      const err = data && data.error;
+      const msg = typeof err === "string" ? err : (err && err.message) || `Request failed (${res.status})`;
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  async function run(action) {
+    try {
+      setStatus("");
+      await action();
+    } catch (e) {
+      setStatus(e.message, true);
+    }
+  }
+
+  function renderRow(task) {
+    const li = document.createElement("li");
+    if (task.done) li.className = "done";
+
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = task.done === true;
+    check.setAttribute("aria-label", "Mark done: " + task.title);
+    check.addEventListener("change", () =>
+      run(async () => {
+        await request(`${API}/${task.id}`, { method: "PATCH", body: { done: check.checked } });
+        await load();
+      }).then(() => { if (statusEl.className === "error") check.checked = !check.checked; }));
+
+    const title = document.createElement("span");
+    title.className = "title";
+    title.textContent = task.title;
+
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.addEventListener("click", () => {
+      const save = saveHandlers.get(edit);
+      if (save) save();
+      else startEdit(li, task, title, edit);
+    });
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "danger";
+    del.textContent = "Delete";
+    del.addEventListener("click", () =>
+      run(async () => {
+        await request(`${API}/${task.id}`, { method: "DELETE" });
+        await load();
+      }));
+
+    li.append(check, title, edit, del);
+    return li;
+  }
+
+  function startEdit(li, task, titleEl, editBtn) {
+    const field = document.createElement("input");
+    field.type = "text";
+    field.maxLength = 200;
+    field.value = task.title;
+    field.setAttribute("aria-label", "Edit title");
+    titleEl.replaceWith(field);
+    editBtn.textContent = "Save";
+    field.focus();
+
+    const save = () => run(async () => {
+      const value = field.value.trim();
+      if (!value) throw new Error("Title cannot be empty");
+      if (value !== task.title) {
+        await request(`${API}/${task.id}`, { method: "PATCH", body: { title: value } });
+      }
+      await load();
+    });
+    saveHandlers.set(editBtn, save);
+    field.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") save();
+      if (e.key === "Escape") load();
+    });
+  }
+
+  async function load() {
+    const data = await request(API);
+    const tasks = Array.isArray(data) ? data : (data && data.tasks) || [];
+    listEl.replaceChildren(...tasks.map(renderRow));
+    setStatus(tasks.length ? "" : "No tasks yet.");
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const title = input.value.trim();
+    if (!title) return;
+    run(async () => {
+      await request(API, { method: "POST", body: { title } });
+      input.value = "";
+      await load();
+    });
+  });
+
+  run(load);
+})();
+</script>
+</body>
+</html>

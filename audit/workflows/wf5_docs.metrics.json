@@ -1,0 +1,205 @@
+{
+  "project": "wf5_docs",
+  "totals": {
+    "calls": 7,
+    "input_tokens": 52,
+    "output_tokens": 25129,
+    "cache_read_tokens": 114279,
+    "cache_write_tokens": 47427,
+    "cost_usd": 0.337515585,
+    "failures": 0,
+    "retries": 2,
+    "cache_hits": 0
+  },
+  "per_agent": {
+    "user-researcher": {
+      "calls": 2,
+      "input_tokens": 14,
+      "output_tokens": 6230,
+      "cache_read_tokens": 26873,
+      "cache_write_tokens": 5107,
+      "cost_usd": 0.04348747,
+      "seconds": 39.74898500001291,
+      "failures": 0,
+      "retries": 1,
+      "cache_hits": 0,
+      "models": [
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5"
+      ]
+    },
+    "documentation-agent": {
+      "calls": 1,
+      "input_tokens": 8,
+      "output_tokens": 4029,
+      "cache_read_tokens": 16532,
+      "cache_write_tokens": 9391,
+      "cost_usd": 0.003354495,
+      "seconds": 19.099081600026693,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-haiku-5-5"
+      ]
+    },
+    "technical-writer": {
+      "calls": 1,
+      "input_tokens": 8,
+      "output_tokens": 4481,
+      "cache_read_tokens": 16417,
+      "cache_write_tokens": 9810,
+      "cost_usd": 0.00363172,
+      "seconds": 21.704703100025654,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-haiku-5-5"
+      ]
+    },
+    "appsec-reviewer": {
+      "calls": 1,
+      "input_tokens": 8,
+      "output_tokens": 3580,
+      "cache_read_tokens": 28773,
+      "cache_write_tokens": 11671,
+      "cost_usd": 0.13574160000000002,
+      "seconds": 36.74604380002711,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    },
+    "requirements-analyst": {
+      "calls": 2,
+      "input_tokens": 14,
+      "output_tokens": 6809,
+      "cache_read_tokens": 25684,
+      "cache_write_tokens": 11448,
+      "cost_usd": 0.1513003,
+      "seconds": 59.07475250004791,
+      "failures": 0,
+      "retries": 1,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5",
+        "claude-opus-5-5"
+      ]
+    }
+  },
+  "per_model": {
+    "anthropic/claude-haiku-5-5": {
+      "calls": 3.0,
+      "input_tokens": 66075.0,
+      "output_tokens": 11584.0,
+      "cost_usd": 0.008855585,
+      "failures": 0.0
+    },
+    "anthropic/claude-sonnet-5-5": {
+      "calls": 2.0,
+      "input_tokens": 36270.0,
+      "output_tokens": 6927.0,
+      "cost_usd": 0.0889306,
+      "failures": 0.0
+    },
+    "anthropic/claude-opus-5-5": {
+      "calls": 2.0,
+      "input_tokens": 59413.0,
+      "output_tokens": 6618.0,
+      "cost_usd": 0.23972940000000004,
+      "failures": 0.0
+    }
+  },
+  "cache_hit_rate": 0.0,
+  "peak_concurrency": 2,
+  "savings": {
+    "tokens_from_cache": 0,
+    "usd_from_cache": 0.0,
+    "usd_from_routing": 0.425263
+  },
+  "audit_log": [
+    {
+      "timestamp": "2026-11-28T23:52:47+00:00",
+      "kind": "allocation",
+      "agent_id": "user-researcher",
+      "detail": "model claude-haiku-5-5 (tier standard; straightforward task: economical model); granted ~328 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-28T23:53:04+00:00",
+      "kind": "allocation",
+      "agent_id": "user-researcher",
+      "detail": "model claude-sonnet-5-5 (tier standard; straightforward task: economical model; attempt 2: escalated for reliability); granted ~328 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-28T23:53:27+00:00",
+      "kind": "allocation",
+      "agent_id": "documentation-agent",
+      "detail": "model claude-haiku-5-5 (tier light); granted ~330 in / 1500 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-28T23:53:27+00:00",
+      "kind": "allocation",
+      "agent_id": "technical-writer",
+      "detail": "model claude-haiku-5-5 (tier light); granted ~328 in / 1500 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-28T23:53:49+00:00",
+      "kind": "allocation",
+      "agent_id": "appsec-reviewer",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~1650 in / 8000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-28T23:53:49+00:00",
+      "kind": "allocation",
+      "agent_id": "requirements-analyst",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~333 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-28T23:54:26+00:00",
+      "kind": "allocation",
+      "agent_id": "requirements-analyst",
+      "detail": "model claude-opus-5-5 (tier standard; attempt 2: escalated for reliability); granted ~333 in / 4000 out, cap 32000"
+    }
+  ],
+  "budget": {
+    "total_tokens": 2000000,
+    "used_tokens": 186887,
+    "remaining_tokens": 1813113,
+    "reserve_tokens": 400000,
+    "essential_used_tokens": 87987,
+    "spent_usd": 0.337516,
+    "spend_limit_usd": null
+  },
+  "model_calls": 7,
+  "cache": {
+    "enabled": true,
+    "entries": 4,
+    "hits": 0,
+    "misses": 7
+  },
+  "agents": {
+    "user-researcher": {
+      "state": "STOPPED",
+      "attempts": 2
+    },
+    "documentation-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "technical-writer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "appsec-reviewer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "requirements-analyst": {
+      "state": "COMPLETED",
+      "attempts": 2
+    }
+  }
+}

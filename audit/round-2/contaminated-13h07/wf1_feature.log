@@ -1,0 +1,80 @@
+Objective:     Add a count_by_tag() method to NoteStore in notes.py that returns a dict mapping each tag to how many notes have it. Add a unit test.
+Complexity:    low
+Technologies:  python
+Analyzer:      heuristic
+Activated:     4 of 202 agents (198 stay INACTIVE)
+
+Stage 1 - DISCOVERY (single)
+  - Requirements Analyst [standard]: matched: add
+
+Stage 2 - BUILD (single)
+  - Python Developer [standard]: matched: python
+
+Stage 3 - VERIFY (parallel)
+  - Unit Testing Agent [standard]: matched: testing
+  - Code Review Agent [standard]: every code change is reviewed
+
+Estimate:      ~34,515 tokens, ~$0.1970 (budget 2,000,000)
+  requirements-analyst                 claude-sonnet-5-5    ~8,410
+  python-developer                     claude-sonnet-5-5    ~8,576
+  unit-testing-agent                   claude-sonnet-5-5    ~8,767
+  code-review-agent                    claude-sonnet-5-5    ~8,762
+
+Execution log
+  [SELECTED] requirements-analyst: selected by Master Agent
+  [SELECTED] python-developer: selected by Master Agent
+  [SELECTED] unit-testing-agent: selected by Master Agent
+  [SELECTED] code-review-agent: selected by Master Agent
+  [QUEUED] requirements-analyst: dependencies satisfied
+  [ACTIVE] requirements-analyst: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] requirements-analyst: validating output
+  [COMPLETED] requirements-analyst: output accepted
+  [QUEUED] python-developer: dependencies satisfied
+  [ACTIVE] python-developer: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] python-developer: validating output
+  [APPLIED] python-developer: 2 file(s): notes.py, test_notes.py
+  [COMPLETED] python-developer: output accepted
+  [QUEUED] unit-testing-agent: dependencies satisfied
+  [QUEUED] code-review-agent: dependencies satisfied
+  [ACTIVE] unit-testing-agent: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] code-review-agent: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] unit-testing-agent: validating output
+  [COMPLETED] unit-testing-agent: output accepted
+  [REVIEW] code-review-agent: validating output
+  [COMPLETED] code-review-agent: output accepted
+  [TESTS] python -m pytest -q: passed in 1.0s
+
+Results
+  COMPLETED requirements-analyst (attempts 1): Read notes.py and test_notes.py; no edits made (read-only). Code and test are in the deliverable. Decision: a tag repeated within one note counts once, since the spec says "how many notes have it". An empty store returns {}. No sensitive actions.
+  COMPLETED python-developer (attempts 1): Added NoteStore.count_by_tag() in notes.py and three tests in test_notes.py. I haven't run the tests, because no execution tool was available. A tag repeated within one note counts once. An empty store returns {}.
+  COMPLETED unit-testing-agent (attempts 1): Reviewed the three count_by_tag tests in test_notes.py against notes.py. I traced each one by hand and expect all three to pass. I made no changes, and I didn't run anything. I found no defects. Coverage is adequate: multi-note counts, a note with no tags, a repeated tag in one note, and an empty store.
+  COMPLETED code-review-agent (attempts 1): Approve. I found no CRITICAL or HIGH issues. count_by_tag() is correct for the cases in the excerpts. Repeated tags count once per note, an empty store returns {}, and notes without tags are skipped. The three tests cover those cases. I haven't run them, and neither has the Python Developer. The Orchestrator should run pytest. One LOW note: iterating set() makes result key order nondeterministic.
+
+Files changed (applied after approval)
+  notes.py
+  test_notes.py
+
+Test run: python -m pytest -q -> PASSED (exit 0, 1.0s)
+
+SUCCESS - tokens in/out: 84088/4255
+
+------------------------------------------------------------------------------
+OPTIMISATION DASHBOARD - project: wf1_feature
+------------------------------------------------------------------------------
+Tokens        in 15  out 4,255  cache-read 50,703  cache-write 33,370
+Budget        used 88,343 of 2,000,000 (reserve for essential checks 400,000)
+Spend         $0.1311
+Model calls   4  failed 0  retries 0  peak concurrency 2
+Cache         hit rate 0%  (0 hits / 4 misses)
+Savings       0 tokens and $0.0000 from cache; $0.1311 from model routing
+------------------------------------------------------------------------------
+agent                               model                calls    tokens    cost $     sec
+requirements-analyst                sonnet-5-5               1    13,425    0.0133    11.0
+python-developer                    sonnet-5-5               1    45,772    0.0479    11.2
+unit-testing-agent                  sonnet-5-5               1    14,389    0.0330     7.6
+code-review-agent                   sonnet-5-5               1    14,757    0.0368    10.3
+------------------------------------------------------------------------------
+Calls by provider/model
+  anthropic/claude-sonnet-5-5        calls   4  tokens    88,343  $0.1311  failed 0
+------------------------------------------------------------------------------
+metrics written to ..\wf1_feature.metrics.json

@@ -1,0 +1,228 @@
+{
+  "project": "wf5_docs",
+  "totals": {
+    "calls": 7,
+    "input_tokens": 38,
+    "output_tokens": 19693,
+    "cache_read_tokens": 178945,
+    "cache_write_tokens": 51812,
+    "cost_usd": 0.22311616999999997,
+    "failures": 0,
+    "retries": 1,
+    "cache_hits": 0
+  },
+  "per_agent": {
+    "documentation-agent": {
+      "calls": 1,
+      "input_tokens": 8,
+      "output_tokens": 4226,
+      "cache_read_tokens": 56379,
+      "cache_write_tokens": 6053,
+      "cost_usd": 0.003434215,
+      "seconds": 21.321315100009087,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-haiku-5-5"
+      ]
+    },
+    "user-manual-writer": {
+      "calls": 2,
+      "input_tokens": 14,
+      "output_tokens": 6542,
+      "cache_read_tokens": 89173,
+      "cache_write_tokens": 21399,
+      "cost_usd": 0.006839005,
+      "seconds": 34.29508969996823,
+      "failures": 0,
+      "retries": 1,
+      "cache_hits": 0,
+      "models": [
+        "claude-haiku-5-5"
+      ]
+    },
+    "appsec-reviewer": {
+      "calls": 1,
+      "input_tokens": 4,
+      "output_tokens": 3564,
+      "cache_read_tokens": 8347,
+      "cache_write_tokens": 5968,
+      "cost_usd": 0.10280539999999999,
+      "seconds": 40.71922180004185,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    },
+    "python-developer": {
+      "calls": 1,
+      "input_tokens": 4,
+      "output_tokens": 1057,
+      "cache_read_tokens": 8051,
+      "cache_write_tokens": 6490,
+      "cost_usd": 0.0276081,
+      "seconds": 8.801204000017606,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "technical-writer": {
+      "calls": 1,
+      "input_tokens": 4,
+      "output_tokens": 1943,
+      "cache_read_tokens": 8380,
+      "cache_write_tokens": 5558,
+      "cost_usd": 0.00175045,
+      "seconds": 10.910788499983028,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-haiku-5-5"
+      ]
+    },
+    "secrets-manager": {
+      "calls": 1,
+      "input_tokens": 4,
+      "output_tokens": 2361,
+      "cache_read_tokens": 8615,
+      "cache_write_tokens": 6344,
+      "cost_usd": 0.080679,
+      "seconds": 27.35580520000076,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    }
+  },
+  "per_model": {
+    "anthropic/claude-haiku-5-5": {
+      "calls": 4.0,
+      "input_tokens": 186968.0,
+      "output_tokens": 12711.0,
+      "cost_usd": 0.01202367,
+      "failures": 0.0
+    },
+    "anthropic/claude-opus-5-5": {
+      "calls": 2.0,
+      "input_tokens": 29282.0,
+      "output_tokens": 5925.0,
+      "cost_usd": 0.1834844,
+      "failures": 0.0
+    },
+    "anthropic/claude-sonnet-5-5": {
+      "calls": 1.0,
+      "input_tokens": 14545.0,
+      "output_tokens": 1057.0,
+      "cost_usd": 0.0276081,
+      "failures": 0.0
+    }
+  },
+  "cache_hit_rate": 0.0,
+  "peak_concurrency": 2,
+  "savings": {
+    "tokens_from_cache": 0,
+    "usd_from_cache": 0.0,
+    "usd_from_routing": 0.465745
+  },
+  "audit_log": [
+    {
+      "timestamp": "2026-11-29T14:08:02+00:00",
+      "kind": "allocation",
+      "agent_id": "documentation-agent",
+      "detail": "model claude-haiku-5-5 (tier light); granted ~4401 in / 1500 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T14:08:02+00:00",
+      "kind": "allocation",
+      "agent_id": "user-manual-writer",
+      "detail": "model claude-haiku-5-5 (tier light); granted ~4401 in / 1500 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T14:08:26+00:00",
+      "kind": "changes_applied",
+      "agent_id": "documentation-agent",
+      "detail": "docs/notes_service.md, docs/notes_service_user_guide.md"
+    },
+    {
+      "timestamp": "2026-11-29T14:08:27+00:00",
+      "kind": "allocation",
+      "agent_id": "user-manual-writer",
+      "detail": "model claude-haiku-5-5 (tier light); granted ~4532 in / 1500 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T14:08:37+00:00",
+      "kind": "allocation",
+      "agent_id": "appsec-reviewer",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~5484 in / 8000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T14:08:37+00:00",
+      "kind": "allocation",
+      "agent_id": "python-developer",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~5464 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T14:09:18+00:00",
+      "kind": "allocation",
+      "agent_id": "technical-writer",
+      "detail": "model claude-haiku-5-5 (tier light); granted ~4917 in / 1500 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T14:09:18+00:00",
+      "kind": "allocation",
+      "agent_id": "secrets-manager",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~5730 in / 8000 out, cap 32000"
+    }
+  ],
+  "budget": {
+    "total_tokens": 2000000,
+    "used_tokens": 250488,
+    "remaining_tokens": 1749512,
+    "reserve_tokens": 400000,
+    "essential_used_tokens": 35207,
+    "spent_usd": 0.223116,
+    "spend_limit_usd": null
+  },
+  "model_calls": 7,
+  "cache": {
+    "enabled": true,
+    "entries": 5,
+    "hits": 0,
+    "misses": 7
+  },
+  "agents": {
+    "documentation-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "user-manual-writer": {
+      "state": "COMPLETED",
+      "attempts": 2
+    },
+    "appsec-reviewer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "python-developer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "technical-writer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "secrets-manager": {
+      "state": "COMPLETED",
+      "attempts": 1
+    }
+  }
+}

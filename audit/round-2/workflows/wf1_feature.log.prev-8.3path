@@ -1,0 +1,72 @@
+Objective:     Add a count_by_tag() method to NoteStore in notes.py that returns a dict mapping each tag to how many notes have it. Add a unit test.
+Complexity:    low
+Technologies:  python
+Analyzer:      heuristic
+Activated:     4 of 202 agents (198 stay INACTIVE)
+
+Stage 1 - DISCOVERY (single)
+  - Requirements Analyst [standard]: matched: add
+
+Stage 2 - BUILD (single)
+  - Python Developer [standard]: matched: python
+
+Stage 3 - VERIFY (parallel)
+  - Unit Testing Agent [standard]: matched: testing
+  - Code Review Agent [standard]: every code change is reviewed
+
+Estimate:      ~34,515 tokens, ~$0.1970 (budget 2,000,000)
+  requirements-analyst                 claude-sonnet-5-5    ~8,410
+  python-developer                     claude-sonnet-5-5    ~8,576
+  unit-testing-agent                   claude-sonnet-5-5    ~8,767
+  code-review-agent                    claude-sonnet-5-5    ~8,762
+
+Execution log
+  [SELECTED] requirements-analyst: selected by Master Agent
+  [SELECTED] python-developer: selected by Master Agent
+  [SELECTED] unit-testing-agent: selected by Master Agent
+  [SELECTED] code-review-agent: selected by Master Agent
+  [QUEUED] requirements-analyst: dependencies satisfied
+  [ACTIVE] requirements-analyst: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] requirements-analyst: validating output
+  [COMPLETED] requirements-analyst: output accepted
+  [QUEUED] python-developer: dependencies satisfied
+  [ACTIVE] python-developer: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] python-developer: validating output
+  [COMPLETED] python-developer: output accepted
+  [QUEUED] unit-testing-agent: dependencies satisfied
+  [QUEUED] code-review-agent: dependencies satisfied
+  [ACTIVE] unit-testing-agent: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] code-review-agent: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] unit-testing-agent: validating output
+  [COMPLETED] unit-testing-agent: output accepted
+  [REVIEW] code-review-agent: validating output
+  [COMPLETED] code-review-agent: output accepted
+
+Results
+  COMPLETED requirements-analyst (attempts 1): Read notes.py and test_notes.py (pytest-style). No edits made (read-only). Code is below for applying. Decision: duplicate tags within one note count once per note, since the request says "how many notes have it".
+  COMPLETED python-developer (attempts 1): File access was denied (the 8.3 short path needs manual approval), so I made no edits and ran no tests. The deliverable has the method and test to apply by hand. Duplicate tags within one note count once per note, as the Requirements Analyst decided.
+  COMPLETED unit-testing-agent (attempts 1): File access to the project path was denied (8.3 short path needs manual approval), so I edited nothing and ran nothing. The deliverable has tests to append to test_notes.py. They assume the Python Developer's count_by_tag(), which counts a duplicate tag once per note. I found no defects.
+  COMPLETED code-review-agent (attempts 1): I couldn't read or edit files because the 8.3 short path needs manual approval, so nothing was applied or run. I reviewed the design from the excerpts and found no defects. Duplicate tags within one note count once per note. Tag matching is case-sensitive, which I left as is. The method and test are in the deliverable for manual application.
+
+SUCCESS - tokens in/out: 92333/3981
+
+------------------------------------------------------------------------------
+OPTIMISATION DASHBOARD - project: wf1_feature
+------------------------------------------------------------------------------
+Tokens        in 18  out 3,981  cache-read 56,957  cache-write 35,358
+Budget        used 96,314 of 2,000,000 (reserve for essential checks 400,000)
+Spend         $0.1339
+Model calls   4  failed 0  retries 0  peak concurrency 2
+Cache         hit rate 0%  (0 hits / 4 misses)
+Savings       0 tokens and $0.0000 from cache; $0.1339 from model routing
+------------------------------------------------------------------------------
+agent                               model                calls    tokens    cost $     sec
+requirements-analyst                sonnet-5-5               1    13,342    0.0142    10.9
+python-developer                    sonnet-5-5               1    27,635    0.0449     9.1
+unit-testing-agent                  sonnet-5-5               1    27,630    0.0371    13.0
+code-review-agent                   sonnet-5-5               1    27,707    0.0378    14.7
+------------------------------------------------------------------------------
+Calls by provider/model
+  anthropic/claude-sonnet-5-5        calls   4  tokens    96,314  $0.1339  failed 0
+------------------------------------------------------------------------------
+metrics written to ..\wf1_feature.metrics.json

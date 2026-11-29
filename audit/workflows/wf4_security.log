@@ -1,0 +1,255 @@
+=== wf4_security: Assess notes_service.py for security vulnerabilities and give evidence-based findings with remediation recommendations. Do not change any code.
+Objective:     Assess notes_service.py for security vulnerabilities and give evidence-based findings with remediation recommendations. Do not change any code.
+Complexity:    low
+Technologies:  -
+Analyzer:      heuristic
+Activated:     1 of 156 agents (155 stay INACTIVE)
+
+Stage 1 - VERIFY (single)
+  - Appsec Reviewer [deep]: matched: security, vulnerability
+
+Estimate:      ~8,348 tokens, ~$0.1614 (budget 2,000,000)
+  appsec-reviewer                      claude-opus-5-5      ~8,348
+
+Execution log
+  [SELECTED] appsec-reviewer: selected by Master Agent
+  [QUEUED] appsec-reviewer: dependencies satisfied
+  [ACTIVE] appsec-reviewer: executing on claude-opus-5-5 (tier deep)
+  [REVIEW] appsec-reviewer: validating output
+  [COMPLETED] appsec-reviewer: auto-approved: security_decision, external_communication
+  [NOTE] no registered agent for 'DevOps/secrets management (key rotation, secret scanning, git history purge)'
+  [SELECTED] backend-developer: activated during reassessment
+  [QUEUED] backend-developer: dependencies satisfied
+  [ACTIVE] backend-developer: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] backend-developer: validating output
+  [COMPLETED] backend-developer: auto-approved: security_decision
+  [SELECTED] database-architect: activated during reassessment
+  [QUEUED] database-architect: dependencies satisfied
+  [ACTIVE] database-architect: executing on claude-opus-5-5 (tier deep)
+  [REVIEW] database-architect: validating output
+  [COMPLETED] database-architect: auto-approved: security_decision
+  [SELECTED] authentication-authorisation-agent: activated during reassessment
+  [QUEUED] authentication-authorisation-agent: dependencies satisfied
+  [ACTIVE] authentication-authorisation-agent: executing on claude-opus-5-5 (tier deep)
+  [REVIEW] authentication-authorisation-agent: validating output
+  [COMPLETED] authentication-authorisation-agent: auto-approved: security_decision, architecture_change
+  [NOTE] no registered agent for 'Secrets management / DevOps (key revocation and vaulting)'
+
+Results
+  COMPLETED appsec-reviewer (attempts 1): Reviewed notes_service.py; no code changed. Two serious issues: SQL injection in search_notes (Critical) and a hardcoded live billing API key (High). Medium/Low: database connections are never closed, LIKE wildcards aren't escaped and paginate has an off-by-one plus no bounds checks. create_note uses parameterized SQL correctly. The leaked key must be revoked and replaced, which needs human approval. The paginate correctness bug should go to a backend engineer.
+      # Security Assessment: notes_service.py
+
+I read the file directly (28 lines). It matches the excerpt I was given. I changed no code.
+
+## F1: SQL injection in `search_notes` (Critical, CWE-89, OWASP A03:2021 Injection)
+**Evidence (lines 12–14):**
+```python
+f"SELECT id, title, body FROM notes WHERE title LIKE '%{term}%'"
+```
+`term` is placed straight into the SQL string. If `term` is `' OR 1=1 --`, the query returns every note. If it is `' UNION SELECT name, sql, NULL FROM sqlite_master --`, the query reveals the database schema, and other tables can be read the same way. `sqlite3`'s `execute()` won't run more than one statement, so stacked queries like `; DROP TABLE` are blocked. Data can still be read, and the search filter can be bypassed.
+**Fix:** Use a bound parameter, and escape the LIKE wildcards in user input:
+```python
+escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+conn.execute(
+    "SELECT id, title, body FROM notes WHERE title LIKE ? ESCAPE '\\'",
+    (f"%{escaped}%",),
+)
+```
+Also enforce a maximum length on `term`.
+
+## F2: Hardcoded live secret (High, CWE-798, OWASP A07/A02)
+**Evidence (line 3):** `API_KEY = "sk-live-1234567890abcdef"`. The comment says it is used for the billing service. The `sk-live-` prefix suggests a production key. Anyone with access to the source, backups, logs or built artifacts can use it.
+**Fix:**
+1. Treat the key as leaked: revoke and replace it with the billing provider (needs human approval).
+2. Load it at runtime from an environment variable or a secrets manager, e.g. `os.environ["BILLING_API_KEY"]`, and stop with an error if it is missing.
+3. If the file was ever in git, other copies, shared drives or backups, remove the key from their history.
+4. Add secret scanning (gitleaks or trufflehog) to pre-commit hooks and CI.
+
+## F3: Database connections are never closed (Medium, CWE-404/CWE-772, possible denial of service)
+**Evidence:** `search_notes` (line 11) and `create_note` (line 25) open a connection and never close it. Under load this can exhaust file handles or cause SQLite lock errors ("database is locked"). If an exception happens in `create_note`, nothing rolls back or cleans up.
+**Fix:** Use `contextlib.closing(get_connection())` together with `with conn:` so the transaction is committed or rolled back and the connection is closed. Alternatively, use a managed connection pool.
+
+## F4: LIKE wildcards in user input aren't escaped (Low, CWE-20)
+Even after F1 is fixed with parameters, `%` and `_` in `term` still act as wildcards. Long patterns can force expensive full-table scans. The F1 fix above handles this with escaping and a length limit.
+
+## F5: `paginate` has an off-by-one and no input checks (Low; correctness with some security impact)
+**Evidence (line 20):** `end = start + page_size + 1` returns `page_size + 1` items, so one extra record leaks into each page. `page` and `page_size` are not validated:
+- A negative `page` makes a negative slice start, which returns items from the end of the list.
+- A very large `page_size` can return the whole dataset, which enables bulk extraction and wastes resources.
+
+**Fix:** Use `end = start + page_size`. Require `page >= 0` and `1 <= page_size <= MAX_PAGE_SIZE`. Pagination is also better done in SQL (`LIMIT ? OFFSET ?`) than by loading everything and slicing in Python.
+
+## Observations (can't be confirmed from this file alone)
+- **No access control (possible A01 Broken Access Control):** `search_notes` returns notes from all users, and nothing scopes notes to an owner. If this is a multi-user service, any caller can read everyone's notes. Check the API layer, and add an owner ID filter if needed.
+- **Stored XSS risk downstream:** `create_note` stores `title` and `body` as given. That is fine at the storage layer, but whatever displays these fields must encode its output. Check the templates or front end.
+- **Relative database path:** `"notes.db"` depends on the working directory. Use a configured absolute path with restrictive file permissions.
+
+## Positive finding
+`create_note` (line 26) uses parameterized SQL correctly and is not vulnerable to injection.
+
+## Priority order
+F2 (revoke the key now), F1, F3, F5, F4.
+  COMPLETED backend-developer (attempts 1): Found 2 security issues (hardcoded secret, SQL injection), 1 logic bug (pagination off-by-one), and several hardening gaps. No code changed. Rotate the exposed API key; that is a security decision for a human.
+      SECURITY ASSESSMENT: notes_service.py (static review of the provided excerpt; no code modified)
+
+FINDINGS
+
+1. HIGH/CRITICAL - Hardcoded live credential (CWE-798)
+Evidence: line 3: API_KEY = "sk-live-1234567890abcdef" (comment says it calls the billing service). The "sk-live" prefix suggests a production key.
+Impact: Anyone with repo, backup, or log access can use the billing API. The key stays in version history even after it is removed from the file.
+Remediation:
+- Treat the key as compromised. Rotate or revoke it at the billing provider.
+- Load it from an environment variable or a secrets manager (e.g. os.environ["BILLING_API_KEY"]), and fail fast if it is missing.
+- Purge it from VCS history and scan for other secrets (gitleaks or trufflehog). Add a pre-commit hook.
+- Use a least-privilege key scoped to what this service needs.
+
+2. HIGH - SQL injection in search_notes (CWE-89)
+Evidence: f"SELECT id, title, body FROM notes WHERE title LIKE '%{term}%'" interpolates user input directly into the SQL.
+Example payload: term = ' UNION SELECT id, name, sql FROM sqlite_master -- (the exact payload depends on the schema). This allows reading arbitrary tables and the schema. Stacked writes are blocked by execute(), but data exfiltration and boolean/blind extraction are still possible.
+Remediation: use a parameterized query and bind the wildcards in the value:
+conn.execute("SELECT id, title, body FROM notes WHERE title LIKE ? ESCAPE '\\'", (f"%{escaped}%",))
+Escape %, _ and \ in the term if literal matching is desired. Also validate the type and length of the input. create_note already uses placeholders correctly, so use it as the pattern.
+
+3. MEDIUM (logic/data exposure) - Pagination off-by-one in paginate
+Evidence: end = start + page_size + 1 returns page_size+1 items, so every page is one item too long and overlaps the first item of the next page. This is not directly exploitable, but it leaks an extra record per page. That matters if the items are access-filtered or the pages are meant to be strictly bounded.
+Also: there is no validation of page or page_size. A negative page gives odd slices (e.g. a negative start index returns data from the end of the list). A huge page_size defeats limiting and enables resource exhaustion/DoS.
+Remediation: end = start + page_size. Validate page >= 0 and 1 <= page_size <= MAX (e.g. 100). Paginate in SQL with LIMIT ? OFFSET ? instead of loading all rows into memory.
+
+4. MEDIUM - Connection and resource handling (CWE-404)
+Evidence: get_connection() opens a new SQLite connection on every call, and neither search_notes nor create_note closes it. If create_note raises, there is no rollback.
+Impact: Leaked file handles and locks (database is locked errors) can be triggered by repeated requests, which is a DoS vector.
+Remediation: use "with contextlib.closing(get_connection()) as conn:" and "with conn:" for transactions, or use a pooled connection per request.
+
+5. LOW/MEDIUM - Missing authorization, input validation and limits
+Evidence: no caller identity or ownership check on notes. The notes table has no user/owner column in the queries, so all users' notes are searchable. create_note accepts any title/body with no type or size limits.
+Remediation: add an owner_id column and filter by it (WHERE owner_id = ?), enforce authorization in the calling layer, and cap the title/body length.
+
+6. LOW - Database file and error handling
+Evidence: the relative path "notes.db" depends on the working directory and can create or open an unintended DB. There is no file permission or encryption control, so the data is stored in plaintext.
+Remediation: use a configured absolute path, restrict file permissions, and consider encryption at rest for sensitive notes. Do not return raw sqlite errors to clients; log them server-side.
+
+PRIORITY ORDER
+1. Rotate the key and remove it from the code and history.
+2. Parameterize search_notes.
+3. Fix pagination and add input limits.
+4. Fix connection lifecycle.
+5. Add authorization and ownership.
+6. Harden DB path and storage.
+
+Limitations: only this excerpt was reviewed. I did not see the callers, the schema, the web framework or the auth layer, so exploitability and authorization findings are inferred. Verify with a test, for example by running a search with a quote character.
+  COMPLETED database-architect (attempts 1): I reviewed the only file, notes_service.py (27 lines), and changed no code. There are two critical issues: SQL injection in search_notes at line 13, and a hardcoded live-looking API key at line 3. Other issues: search returns every note to anyone, there's no wildcard escaping or input limits, pagination is off by one, and connections are never closed. I couldn't check callers, auth, deployment or the schema because they aren't in the workspace. Rotating the key needs human approval.
+      # Security review of notes_service.py
+
+I read the whole file (27 lines). There are no other files in the workspace, so I couldn't check callers, how the service is deployed, how users sign in, or the database schema. I didn't change any code.
+
+## F1 – SQL injection in `search_notes` (Critical)
+**Where:** lines 12–14
+```python
+conn.execute(f"SELECT id, title, body FROM notes WHERE title LIKE '%{term}%'")
+```
+**Evidence:** `term` is pasted straight into the SQL text with an f-string. Nothing escapes it or passes it as a separate value. For example, `term = "' OR 1=1 --"` returns every row. `term = "' UNION SELECT name, sql, type FROM sqlite_master --"` dumps the database structure. `sqlite3.execute` runs only one statement per call, which blocks stacked queries like `; DROP TABLE`. Reading data through UNION or subqueries still works.
+**Fix:** pass the search term as a parameter, the way `create_note` already does (line 26):
+```python
+def _escape_like(s): return s.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')
+conn.execute("SELECT id, title, body FROM notes WHERE title LIKE ? ESCAPE '\\'",
+             (f"%{_escape_like(term)}%",))
+```
+Add a test that sends injection strings and checks they don't work.
+
+## F2 – Hardcoded live secret (Critical)
+**Where:** line 3, `API_KEY = "sk-live-1234567890abcdef"`. The comment says it is used for the billing service.
+**Evidence:** the key is in plain text in the source. The `sk-live-` prefix suggests a production key. Anyone who can read the repo, a backup, a log or a built package can see it. The variable isn't used anywhere in this file, so it's dead code that still leaks the key.
+**Fix:** treat the key as exposed. Rotate or revoke it at the billing provider, which needs human approval. Load the new key at runtime from an environment variable or a secrets manager and stop if it's missing. Remove it from the code and from version history if there is any. Add secret scanning (for example gitleaks or detect-secrets) to pre-commit and CI.
+
+## F3 – Anyone can read every note (High; design issue)
+**Where:** lines 10–15 and 24–27.
+**Evidence:** neither function takes a user or tenant ID, and the queries don't filter by owner. Any caller gets full note bodies for all users. As written, the `notes` table has no owner column.
+**Fix:** add an owner column to the schema: `owner_id INTEGER NOT NULL REFERENCES users(id)`, with an index on `(owner_id, title)`. Make the caller's verified ID a required argument. Filter every read with `WHERE owner_id = ?` and set it on every write. Return the note body only when it's actually needed. Adding the column is a schema change, and existing rows will need an owner assigned.
+
+## F4 – Search terms aren't escaped or limited (Medium)
+**Where:** line 13.
+**Evidence:** even after F1 is fixed, `%` and `_` in user input still act as wildcards. Searching `%` lists everything, and a long or pattern-heavy term forces a full table scan, which can be used to slow the service down. There is no length or type check on `term`, `title` or `body`.
+**Fix:** escape wildcards (see the F1 code). Cap `term` at about 100 characters. Enforce length limits on `title` and `body` in code and with `CHECK(length(title) <= N)` in the schema.
+
+## F5 – Pagination returns too many rows and accepts bad input (Low to Medium)
+**Where:** lines 18–21.
+**Evidence:** `end = start + page_size + 1` returns 11 items when 10 are asked for. A negative `page` gives a negative start, and Python then slices from the end of the list. Nothing checks `page_size`, so a caller could request everything at once. Separately, `search_notes` loads every match into memory before this function slices it.
+**Fix:** use `end = start + page_size`. Check that `page >= 0` and that `1 <= page_size <= 100`. Do the paging in SQL with `LIMIT ? OFFSET ?`, or better, keyset paging (`WHERE id > ? ORDER BY id LIMIT ?`).
+
+## F6 – Database connections are never closed (Low to Medium)
+**Where:** lines 6–7, 11 and 25.
+**Evidence:** each call opens a connection and never closes it. Under load this leaks file handles, and connections left open can hold locks.
+**Fix:** close connections in `try/finally` or `contextlib.closing`. Note that `with sqlite3.connect(...)` only commits or rolls back; it does not close. A shared pool or one connection per request also works.
+
+## F7 – Database location and file security not set (Low)
+**Where:** line 7, `sqlite3.connect("notes.db")`.
+**Evidence:** the path is relative, so the file used depends on the folder the process starts in. It could end up somewhere web-served or shared, or the code could silently create a new empty database. There's nothing about file permissions, and the data isn't encrypted at rest.
+**Fix:** set an absolute path from config, outside any web root. Restrict the file to the service account (for example mode 0600). Turn on `PRAGMA foreign_keys=ON`. Use SQLCipher or disk encryption if notes are sensitive.
+
+## Order of fixes
+1. Rotate the key (F2).
+2. Parameterize the search query (F1).
+3. Add owner scoping and the schema change (F3).
+4. Add input limits and wildcard escaping (F4).
+5. Fix pagination (F5).
+6. Fix connection handling and the database path (F6, F7).
+
+## Not checked
+How `term` reaches this code (HTTP handler, CLI or other), how users sign in, the real `notes` schema, the deployment environment, and whether the key appears in other files or in version history.
+  COMPLETED authentication-authorisation-agent (attempts 1): I reviewed notes_service.py for authentication and authorisation only and changed no code. There are no identity or ownership controls at all. search_notes returns every user's notes (Critical once exposed), and create_note records no owner. The SQL injection also gets around any access control you add later. The live billing key at line 3 needs revoking, which is for a human to decide. No callers or auth layer are in the workspace, so I couldn't check what protects these functions from outside.
+      ## Auth/AuthZ assessment: notes_service.py
+I reviewed notes_service.py, the only file in the workspace, and changed no code. I did not repeat findings that are already covered (SQL injection, connection leaks, the pagination off-by-one) unless they affect access control.
+
+### A1: No authorisation or ownership check on reads (Critical if exposed, likely an IDOR)
+- **Evidence:** lines 10–14. `search_notes(term)` takes no user or principal parameter. The query `SELECT id, title, body FROM notes WHERE title LIKE ...` has no owner or tenant filter. An empty term (`%%`) returns every note, including full `body` content.
+- **Impact:** any caller who can reach this function can read every user's notes. This breaks confidentiality between users or tenants, which is OWASP A01 (Broken Access Control).
+- **Fix:**
+  - Change the signature to `search_notes(user_id, term)`. Take `user_id` from the verified session or token, never from what the client sends.
+  - Filter with `WHERE owner_id = ? AND title LIKE ? ESCAPE '\\'`, using bound parameters.
+  - Deny by default: refuse to run if the caller isn't authenticated.
+
+### A2: No ownership recorded on writes (High)
+- **Evidence:** lines 24–27. `create_note(title, body)` inserts with no `owner_id`, so the schema can't support per-user authorisation at all.
+- **Fix:**
+  - Add an `owner_id NOT NULL` column (plus `tenant_id` if the app has tenants) with an index.
+  - Set it on the server from the authenticated principal.
+  - Any future get/update/delete-by-id must include `AND owner_id = ?`. Checking the ID alone is a classic IDOR.
+  - This changes the schema, so it needs the Database Architect and a human sign-off.
+
+### A3: The SQL injection gets around access control (Critical, related to the existing finding)
+- **Evidence:** line 13. A term such as `' OR 1=1 --` or a `UNION SELECT` lets the caller rewrite the WHERE clause. Even after an owner filter is added, string interpolation lets an attacker remove it and read other tables, such as users or sessions if they share notes.db.
+- **Fix:** use bound parameters. Fixing A1 is not effective until this is done.
+
+### A4: Hardcoded live billing credential (High)
+- **Evidence:** line 3, `API_KEY = "sk-live-..."`. This is a service-to-service credential. Anyone who can read the source, a backup or a log can act as this service against billing. It is also one shared key with no scoping per service.
+- **Fix:**
+  - Revoke and reissue the key now.
+  - Load the new key from a secrets manager or an environment variable at runtime.
+  - Give it the least privilege it needs (billing scopes only), a rotation schedule and auditing.
+  - Scan source history and artifacts for other copies.
+  - Revoking the key needs human approval.
+
+### A5: The service has no authentication layer and no audit trail (Medium)
+- **Evidence:** none of the functions take a principal, check roles or permissions, or log who did what.
+- **Fix:**
+  - Put these functions behind an authenticated layer, for example a session or JWT check with signature, `exp`, `aud` and `iss` validated.
+  - Pass in a verified principal object and apply a permission check (for example `notes:read` or `notes:write`) at the service boundary.
+  - Log access (user, action, note id) and rate-limit search to slow down enumeration.
+
+### A6: Unbounded pagination makes bulk extraction easier (Low)
+- **Evidence:** lines 18–21. `page` and `page_size` have no limits, so a caller can pass a huge `page_size` and dump everything in one call.
+- **Fix:** cap `page_size` on the server (for example at 100) and reject negative values. The off-by-one bug belongs to the backend engineer.
+
+### What I couldn't check
+No callers, routes, auth middleware or schema are in the workspace. If a framework layer already protects these functions, A1 and A5 may be less severe there. A2 and A3 remain either way.
+
+### Fix order
+1. Revoke the key (A4).
+2. Switch to bound parameters (A3).
+3. Add an owner column and an owner filter on every query (A1, A2).
+4. Require an authenticated principal and permission checks (A5).
+5. Cap page size and rate-limit (A6).
+
+SUCCESS - tokens in/out: 38354/8790
+metrics written to wf4_security.metrics.json
+exit 0

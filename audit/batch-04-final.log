@@ -1,0 +1,47 @@
+batch 1: 20 agents (logging-agent .. changelog-writer)
+  OPERATIONAL            logging-agent
+  OPERATIONAL            release-manager
+  OPERATIONAL            cost-optimisation-agent
+  OPERATIONAL            backup-recovery-agent
+  OPERATIONAL            code-review-agent
+  OPERATIONAL            refactoring-agent
+  OPERATIONAL            static-analysis-agent
+  OPERATIONAL            build-error-resolver
+  OPERATIONAL            dead-code-cleaner
+  OPERATIONAL            performance-optimiser
+  OPERATIONAL            dependency-upgrader
+  OPERATIONAL            code-standards-enforcer
+  OPERATIONAL            type-safety-reviewer
+  OPERATIONAL            concurrency-reviewer
+  OPERATIONAL            error-handling-reviewer
+  OPERATIONAL            legacy-modernisation-agent
+  OPERATIONAL            documentation-agent
+  OPERATIONAL            api-docs-writer
+  PARTIALLY OPERATIONAL  technical-writer
+  OPERATIONAL            changelog-writer
+batch 2: 8 agents (onboarding-guide-writer .. support-runbook-writer)
+  OPERATIONAL            onboarding-guide-writer
+  OPERATIONAL            architecture-decision-recorder
+  OPERATIONAL            knowledge-base-curator
+  OPERATIONAL            localisation-agent
+  OPERATIONAL            seo-specialist
+  OPERATIONAL            project-manager
+  FAILED                 scrum-master
+  OPERATIONAL            support-runbook-writer
+OVERALL  ████████████████████████████████████████ 156/156  100%
+         FAILED: 1  OPERATIONAL: 153  PARTIALLY OPERATIONAL: 2
+
+product            ████████████ 12/12
+architecture       ████████████ 12/12
+design             ████████████ 12/12
+frontend           ████████████ 12/12
+backend            ████████████ 12/12
+data               ████████████ 12/12
+mobile             ████████████ 12/12
+ai                 ████████████ 12/12
+security           ████████████ 12/12
+quality            ████████████ 12/12
+devops             ████████████ 12/12
+code-quality       ████████████ 12/12
+docs-and-delivery  ████████████ 12/12
+exit 0

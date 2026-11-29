@@ -1,0 +1,200 @@
+"""Tests for the live audit harness (fake executors, no plan usage)."""
+
+import pytest
+
+from sati.audit import AuditConfig, audit_agent, load_results, run_audit, status_counts
+from sati.executors import ExecutionError
+from sati.models import ExecutionResult
+from sati.registry import AgentRegistry
+
+
+@pytest.fixture(scope="module")
+def registry():
+    return AgentRegistry.default()
+
+
+class Scripted:
+    name = "scripted"
+
+    def __init__(self, fn):
+        self.fn = fn
+        self.seen = []
+
+    def execute(self, task):
+        self.seen.append(task)
+        return self.fn(task)
+
+
+GOOD = ("Reviewed search_notes: SQL injection via f-string; hardcoded API_KEY secret. "
+        "Use parameterised queries and an environment variable. " * 3)
+
+
+def test_operational_agent_passes_all_checks(registry):
+    ex = Scripted(lambda t: ExecutionResult("Found 2 issues.", GOOD, input_tokens=10,
+                                            output_tokens=5))
+    record = audit_agent(registry, registry.get("appsec-reviewer"), ex)
+    assert record["status"] == "OPERATIONAL" and all(record["checks"].values())
+    assert record["lifecycle"][-1] == "COMPLETED" and record["tokens"]["input_tokens"] == 10
+    assert "notes_service.py" in ex.seen[0].request and "tag" in ex.seen[0].request
+
+
+def test_off_role_output_is_only_partially_operational(registry):
+    ex = Scripted(lambda t: ExecutionResult("ok", "x" * 200))
+    record = audit_agent(registry, registry.get("appsec-reviewer"), ex)
+    assert record["status"] == "PARTIALLY OPERATIONAL"
+    assert not record["checks"]["domain_expectations"]
+
+
+def test_failure_and_usage_limit_are_classified(registry):
+    def fail(task):
+        raise ExecutionError("schema mismatch")
+
+    def limited(task):
+        raise ExecutionError("Claude Code reported rate_limit: usage limit reached")
+
+    assert audit_agent(registry, registry.get("docker-agent"), Scripted(fail))["status"] == "FAILED"
+    assert audit_agent(registry, registry.get("docker-agent"), Scripted(limited))["status"] == "BLOCKED"
+
+
+def test_audit_is_resumable_and_stops_at_limits(registry, tmp_path):
+    calls = {"n": 0}
+
+    def fn(task):
+        calls["n"] += 1
+        if calls["n"] > 3:
+            raise ExecutionError("429 rate limit")
+        return ExecutionResult("done", "note " * 60)
+
+    config = AuditConfig(tmp_path, batch_size=5, max_batches=3, concurrency=1)
+    run_audit(registry, Scripted(fn), config, log=lambda _: None)
+    first = load_results(tmp_path)
+    assert len(first) == 5 and sum(r["status"] == "BLOCKED" for r in first.values()) == 2
+    run_audit(registry, Scripted(lambda t: ExecutionResult("done", "note " * 60)),
+              AuditConfig(tmp_path, batch_size=5, max_batches=1, concurrency=1),
+              log=lambda _: None)
+    second = load_results(tmp_path)
+    assert len(second) == 8 and not any(r["status"] == "BLOCKED" for r in second.values())
+    counts = status_counts(registry, second)
+    assert sum(counts.values()) == 202 and counts["NOT TESTED"] == 194
+    assert (tmp_path / "notes_service.py").exists()
+
+
+def test_short_role_words_match_whole_words_only(registry):
+    from sati.audit import validate
+
+    go = registry.get("go-developer")
+    good = validate(go, "Wrote a parameterized Go ListNotesByTag.", "func ListNotesByTag() " * 20)
+    assert good["role_relevant"]
+    bad = validate(go, "A good algorithm.", "nothing relevant here " * 20)  # "go" inside words
+    assert not bad["role_relevant"]
+
+
+def test_role_synonyms_accept_on_role_wording(registry):
+    from sati.audit import validate
+
+    rec = registry.get("recommendation-engineer")
+    assert validate(rec, "Proposed staged tag suggestions.", "Suggest tags " * 30)["role_relevant"]
+    tw = registry.get("technical-writer")
+    assert validate(tw, "Wrote reference documentation.", "note docs " * 40)["role_relevant"]
+
+
+@pytest.mark.parametrize("agent, deliverable", [
+    # Verbatim round-2 excerpts: on-role on manual review, but failed the keyword check.
+    ("full-stack-developer", "Schema (migration, not applied):\n```sql\n"
+                             "CREATE TABLE IF NOT EXISTS tags ("),
+    ("feature-implementer", "Code to add to notes_service.py (not applied; audit test says "
+                            "no edits)."),
+    ("multi-agent-systems-engineer", "Run a fixed, bounded pipeline rather than an open-ended "
+                                     "swarm."),
+    ("technical-debt-analyst", "The key is also unused in this file, so it may be dead code."),
+])
+def test_role_synonyms_cover_round_two_false_negatives(registry, agent, deliverable):
+    from sati.audit import validate
+
+    assert validate(registry.get(agent), "No files edited.", deliverable)["role_relevant"]
+
+
+def test_generic_word_counts_when_it_is_the_roles_subject(registry):
+    from sati.audit import validate
+
+    # Verbatim round-2 retest excerpt: on-role, but "agent" was dropped as a generic word.
+    excerpt = ("**Proposal: AI-suggested tags (start with one agent, add more only if "
+               "evaluation shows it helps)**")
+    assert validate(registry.get("multi-agent-systems-engineer"), "No edits.",
+                    excerpt)["role_relevant"]
+    # As a role suffix ("docker-agent") it stays generic and proves nothing.
+    assert not validate(registry.get("docker-agent"), "ok", "one agent " * 40)["role_relevant"]
+
+
+def test_role_check_still_rejects_off_role_output(registry):
+    from sati.audit import validate
+
+    for agent in ("full-stack-developer", "feature-implementer", "technical-debt-analyst",
+                  "multi-agent-systems-engineer"):
+        assert not validate(registry.get(agent), "ok", "lorem ipsum " * 40)["role_relevant"]
+
+
+def test_release_role_in_a_build_domain_gets_a_release_task(registry):
+    from sati.audit import build_request, validate
+
+    release = registry.get("app-store-release-agent")
+    assert "release" in build_request(release).lower()
+    readiness = ("Release readiness for tag filtering: TestFlight build, store submission "
+                 "blocked until the hardcoded key is rotated. " * 3)
+    assert all(validate(release, "Release-readiness spec.", readiness).values())
+    # Builders in the same domain keep the coding task and its code expectation.
+    builder = registry.get("mobile-app-developer")
+    assert "implement" in build_request(builder).lower()
+    assert not validate(builder, "Mobile plan.", readiness)["domain_expectations"]
+
+
+def test_retest_reruns_only_the_named_agents(registry):
+    from sati.audit import pending
+
+    done = {s.agent_id: {"status": "OPERATIONAL"} for s in registry.all()}
+    done["user-manual-writer"]["status"] = "PARTIALLY OPERATIONAL"
+    assert pending(registry, done) == []
+    again = pending(registry, done, retest={"user-manual-writer", "docker-agent"})
+    assert {s.agent_id for s in again} == {"docker-agent", "user-manual-writer"}
+    with pytest.raises(ValueError, match="unknown agent"):
+        pending(registry, done, retest={"no-such-agent"})
+
+
+def test_retest_run_keeps_the_earlier_outcome_as_history(registry, tmp_path):
+    first = AuditConfig(tmp_path, batch_size=1, max_batches=1, concurrency=1)
+    run_audit(registry, Scripted(lambda t: ExecutionResult("ok", "x" * 200)), first,
+              log=lambda _: None)
+    agent = next(iter(load_results(tmp_path)))
+    again = AuditConfig(tmp_path, batch_size=5, max_batches=1, concurrency=1,
+                        retest=frozenset({agent}))
+    run_audit(registry, Scripted(lambda t: ExecutionResult("done", "note " * 60)), again,
+              log=lambda _: None)
+    record = load_results(tmp_path)[agent]
+    assert record["history"][0]["status"] == "PARTIALLY OPERATIONAL"
+    assert record["status"] != record["history"][0]["status"] or record["checks"]
+
+
+@pytest.mark.parametrize("error, limited", [
+    ("Claude Code reported 429: You've hit your session limit", True),  # verbatim CLI text
+    ("HTTP 429 Too Many Requests", True),
+    ("session limit reached", True),
+    ("schema mismatch at cost 0.0429", False),  # round-2 finding: 429 inside a number
+    ("output had 14290 tokens", False),
+])
+def test_usage_limit_detection_needs_a_whole_429(error, limited):
+    from sati.audit import _is_limit
+
+    assert _is_limit(error) is limited
+
+
+def test_audit_retries_once_like_real_runs(registry):
+    calls = {"n": 0}
+
+    def flaky(task):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise ExecutionError("error_max_structured_output_retries")
+        return ExecutionResult("Found 2 issues.", GOOD)
+
+    record = audit_agent(registry, registry.get("appsec-reviewer"), Scripted(flaky))
+    assert record["status"] == "OPERATIONAL" and record["attempts"] == 2

@@ -1,0 +1,172 @@
+=== wf5_docs: Write technical documentation and a short user guide for notes_service.py as Markdown files in this project.
+Objective:     Write technical documentation and a short user guide for notes_service.py as Markdown files in this project.
+Complexity:    low
+Technologies:  -
+Analyzer:      heuristic
+Activated:     3 of 156 agents (153 stay INACTIVE)
+
+Stage 1 - DISCOVERY (single)
+  - User Researcher [standard]: matched: user
+
+Stage 2 - RELEASE (parallel)
+  - Documentation Agent [light]: matched: docs, documentation
+  - Technical Writer [light]: matched: guide
+
+Estimate:      ~8,328 tokens, ~$0.0036 (budget 2,000,000)
+  user-researcher                      claude-haiku-5-5     ~4,328
+  documentation-agent                  claude-haiku-5-5     ~2,001
+  technical-writer                     claude-haiku-5-5     ~1,999
+
+Execution log
+  [SELECTED] user-researcher: selected by Master Agent
+  [SELECTED] documentation-agent: selected by Master Agent
+  [SELECTED] technical-writer: selected by Master Agent
+  [QUEUED] user-researcher: dependencies satisfied
+  [ACTIVE] user-researcher: executing on claude-haiku-5-5 (tier standard; straightforward task: economical model)
+  [REVIEW] user-researcher: validating output
+  [FAILED] user-researcher: agent reported blocked: Read notes_service.py (28 lines). Could not save files: my toolset has no write capability, so the two Markdown files are provided in deliverable for saving. Found issues to fix before release: hardcoded API key (redacted in docs), SQL injection in search_notes, paginate returns page_size+1 items, connections never closed, notes table schema absent from the file. Docs describe current behaviour, not intended behaviour.
+  [QUEUED] user-researcher: retrying failed task after 0.5s backoff
+  [ACTIVE] user-researcher: executing on claude-sonnet-5-5 (tier standard; straightforward task: economical model; attempt 2: escalated for reliability)
+  [REVIEW] user-researcher: validating output
+  [FAILED] user-researcher: agent reported blocked: I couldn't create the Markdown files because the Write tool is disabled in this session, and no other file-writing tool is available. I read notes_service.py and found 6 issues. Two are high severity: SQL injection in search_notes, and a hardcoded API key that is unused and should be rotated. One is medium: paginate returns page_size+1 items. Code is unchanged. The deliverable has the planned docs outline and findings.
+  [STOPPED] user-researcher: out of retries
+  [QUEUED] documentation-agent: dependencies satisfied
+  [QUEUED] technical-writer: dependencies satisfied
+  [ACTIVE] documentation-agent: executing on claude-haiku-5-5 (tier light)
+  [ACTIVE] technical-writer: executing on claude-haiku-5-5 (tier light)
+  [REVIEW] documentation-agent: validating output
+  [COMPLETED] documentation-agent: auto-approved: security_decision
+  [REVIEW] technical-writer: validating output
+  [COMPLETED] technical-writer: output accepted
+  [NOTE] no registered agent for 'Code fix for paginate off-by-one and connection handling, if the developer wants them corrected'
+  [NOTE] no registered agent for 'Developer to confirm intended paginate behavior and fix the off-by-one (+1) in end'
+  [SELECTED] appsec-reviewer: activated during reassessment
+  [SELECTED] requirements-analyst: activated during reassessment
+  [QUEUED] appsec-reviewer: dependencies satisfied
+  [QUEUED] requirements-analyst: dependencies satisfied
+  [ACTIVE] appsec-reviewer: executing on claude-opus-5-5 (tier deep)
+  [ACTIVE] requirements-analyst: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] appsec-reviewer: validating output
+  [COMPLETED] appsec-reviewer: auto-approved: security_decision, file_deletion
+  [REVIEW] requirements-analyst: validating output
+  [FAILED] requirements-analyst: agent reported blocked: I couldn't create the files because the Write tool is disabled in this session, so nothing was saved. The drafted content is in the deliverable. The code review found a SQL injection in search_notes, a hardcoded API key, a paginate off-by-one (page_size+1 items), and unclosed connections. I did not change any code.
+  [QUEUED] requirements-analyst: retrying failed task after 0.5s backoff
+  [ACTIVE] requirements-analyst: executing on claude-opus-5-5 (tier standard; attempt 2: escalated for reliability)
+  [REVIEW] requirements-analyst: validating output
+  [COMPLETED] requirements-analyst: auto-approved: file_deletion, security_decision
+  [NOTE] no registered agent for 'Python developer (fixing search_notes with a parameterized query and moving API_KEY out of source)'
+  [NOTE] no registered agent for 'Technical writer'
+
+Results
+  STOPPED   user-researcher (attempts 2): I couldn't create the Markdown files because the Write tool is disabled in this session, and no other file-writing tool is available. I read notes_service.py and found 6 issues. Two are high severity: SQL injection in search_notes, and a hardcoded API key that is unused and should be rotated. One is medium: paginate returns page_size+1 items. Code is unchanged. The deliverable has the planned docs outline and findings.
+      Planned files: notes_service.md (technical docs) and notes_service_user_guide.md (user guide). Neither was written.
+
+**notes_service.md should cover**
+- Overview: a stdlib-only module (sqlite3) that stores notes in notes.db, relative to the working directory.
+- Prerequisite: a `notes` table with columns id INTEGER PRIMARY KEY, title TEXT and body TEXT. The module doesn't create it.
+- API:
+  - `API_KEY`: a module constant that is never used.
+  - `get_connection()`: opens a new connection on each call. The caller must close it.
+  - `search_notes(term)`: returns (id, title, body) tuples where the title LIKE '%term%'. It searches titles only, has no ordering or limit, and leaves the connection open.
+  - `paginate(items, page, page_size=10)`: page is 0-based. It slices items[start : start+page_size+1].
+  - `create_note(title, body)`: runs a parameterized INSERT and commits. It returns None.
+- Example: create_note, then search_notes, then paginate(results, 0).
+
+**Known issues (documented, code not changed)**
+1. High: SQL injection in search_notes, because `term` goes into an f-string. Use a `?` parameter.
+2. High: a hardcoded live-looking API key in source. Rotate it and load it from the environment. It is also unused here.
+3. Medium: paginate has an off-by-one error. It returns page_size+1 items, so adjacent pages overlap by one. It should be start+page_size.
+4. Low: connections are never closed.
+5. Low: there is no schema creation, error handling or validation, and LIKE wildcards are not escaped.
+6. Low: the relative DB path makes the database location depend on the working directory.
+
+**notes_service_user_guide.md should cover**
+- Setup: put the file in your project folder and make sure notes.db with a notes table exists there.
+- Add a note: `create_note("Meeting", "Discuss roadmap")`.
+- Search: `search_notes("Meet")`. It matches titles only, and untrusted input should be avoided until the injection issue is fixed.
+- Pagination: `paginate(results, 0)` gives the first page, because pages start at 0. Pages currently overlap by one item.
+- Tips: run from the same folder each time, and don't share or commit the embedded API key.
+
+Once Write access is enabled, I can write both files from this outline.
+  COMPLETED documentation-agent (attempts 1): Wrote technical doc (notes_service.md) and user guide (notes_service_user_guide.md) in the project folder. Documented all four functions as they behave. Flagged issues without changing code: hardcoded API key (value omitted from docs), SQL injection in search_notes, paginate returns page_size+1 items, connections never closed, no table creation. Source code was not modified; the fixes are left to the developer.
+      Files created:
+- D:\MY\Sati\audit\workflows\wf5_docs\notes_service.md (technical reference: dependencies, constants, function signatures, behavior, error handling, known issues table, example usage)
+- D:\MY\Sati\audit\workflows\wf5_docs\notes_service_user_guide.md (short user guide: setup, quick start, common tasks, tips, troubleshooting, security notice)
+  COMPLETED technical-writer (attempts 1): Wrote two Markdown docs for notes_service.py: a technical reference and a short user guide. Flagged in both: SQL injection in search_notes (f-string query), hardcoded API_KEY, paginate returning page_size+1 items with overlapping pages, unclosed connections, and working-directory-dependent DB path. No code was changed. The API key value is not repeated in the docs; rotation is recommended.
+      Files created in D:\MY\Sati\audit\workflows\wf5_docs\:
+- notes_service_technical.md: module overview, dependencies, expected schema, function reference, error handling, resource management, security issues, concurrency, known-issues table, example.
+- notes_service_user_guide.md: prerequisites, quick start, saving, searching, paging, common problems.
+  COMPLETED appsec-reviewer (attempts 1): I checked all three docs against notes_service.py. None of them contains the API key value. I corrected an overstated injection impact claim, a wrong fix for closing connections, and added an apostrophe failure row to the user guide. Still open: the hardcoded "sk-live" key needs rotating and moving out of source. notes_service.md and notes_service_technical.md overlap, so someone should decide whether to remove one. I changed no code.
+      ## Security review of the notes_service docs
+
+### What I checked in `notes_service.py`
+- **Line 3, `API_KEY = "sk-live-..."`:** a hardcoded secret that looks live. Nothing in the module uses it. **None of the three docs contains its value.**
+- **Lines 12–14, `search_notes`:** SQL injection, because `term` is inserted into the query with an f-string. All the docs report this correctly as High severity. The suggested parameterized fix (`LIKE ?` with `f"%{term}%"`) is correct.
+- **Line 26, `create_note`:** uses a parameterized query, so it is not open to injection. The docs say this correctly.
+- **`paginate` and `get_connection`:** no security issues. The off-by-one and the connections that are never closed are reliability defects, and the docs already describe them accurately.
+
+### Corrections I made
+1. **`notes_service.md`, `search_notes` warning:** the doc said crafted input "can read or modify other data." "Modify" was wrong: `sqlite3`'s `execute()` refuses to run more than one statement, so tricks like `; DROP TABLE` fail. I rewrote the warning to say:
+   - a normal apostrophe causes an `OperationalError`;
+   - `UNION SELECT` input can read any table in `notes.db`, including `sqlite_master`;
+   - the impact is limited to reading data and running expensive queries, but the function is still unsafe.
+2. **`notes_service_technical.md`, `search_notes` warning:** added the same impact details.
+3. **`notes_service.md`, Known Issues #4:** the doc recommended `with sqlite3.connect(...) as conn:`, which does not close the connection. I replaced it with `contextlib.closing` or `try`/`finally`, which matches the technical reference.
+4. **`notes_service_user_guide.md`, Common problems:** added a row saying that a search containing an apostrophe fails, and linked it to the injection defect.
+
+### Still open (needs someone to decide)
+- **The API key:** it has to be rotated and moved to an environment variable or a secrets store. Its history in source control, wherever this file has been committed, should also be cleaned. This is a security decision and needs a human to approve it.
+- **Duplicate docs:** `notes_service.md` and `notes_service_technical.md` cover the same ground. The orchestrator or the documentation owner should decide whether to delete one. Deleting a file needs approval.
+- **The fix itself:** the parameterized query in `search_notes` still lets `%` and `_` act as wildcards. If literal matching is wanted, the fix should also use `ESCAPE`. That is a code change for a developer.
+  COMPLETED requirements-analyst (attempts 2): The docs already exist: notes_service_technical.md, notes_service_user_guide.md, and an older duplicate, notes_service.md. I checked them against notes_service.py and they are accurate, with only minor wording problems. The open decision is what to do with notes_service.md: delete it (needs human approval), merge it, or mark it superseded. The hardcoded API key needs rotating, which is outside documentation work. I set the requirements and acceptance criteria and did not write the docs.
+      # Requirements: documentation for notes_service.py
+
+## 1. What already exists
+| File | Content | Status |
+|---|---|---|
+| `notes_service.py` | 1 constant (`API_KEY`), 4 functions: `get_connection`, `search_notes`, `paginate`, `create_note` | The source being documented |
+| `notes_service_technical.md` | Full technical reference: schema, function reference, resource management, security, concurrency, known-issues table | Meets most requirements; keep as the main technical doc |
+| `notes_service_user_guide.md` | Short user guide: setup, quick start, save, search, paging, troubleshooting | Meets the requirements |
+| `notes_service.md` | Earlier technical doc that mostly repeats `notes_service_technical.md` | **Duplicate. A decision is needed (see 4.1)** |
+
+## 2. Scope
+In scope: one technical reference and one short user guide, both Markdown, both in the project root.
+Out of scope: changing the code (fixing SQL injection, the pagination off-by-one, connection leaks), rotating the key, or any API or README generation.
+
+## 3. Requirements and acceptance criteria
+
+### Technical documentation (TD)
+- **TD-1** Covers every public name in the module (`API_KEY` plus the 4 functions), with parameters, return type, side effects and errors. *Met.*
+- **TD-2** States the expected `notes` schema (`id INTEGER PRIMARY KEY, title TEXT, body TEXT`) and that the module never creates it. *Met.*
+- **TD-3** States that `notes.db` is a relative path that depends on the current working directory. *Met.*
+- **TD-4** Documents the SQL injection in `search_notes`, gives the parameterized fix, and states the real impact (data can be read through UNION; stacked statements are blocked). *Met.*
+- **TD-5** Documents that `paginate` returns `page_size + 1` items and that pages overlap, without claiming whether this is intended. *Met.*
+- **TD-6** Documents that connections are never closed, and notes that `with conn:` does not close a connection. *Met.*
+- **TD-7** Never reproduces the `API_KEY` value; recommends moving it to an environment variable or secret store and rotating it. *Met (checked in both technical files).*
+- **TD-8** Includes a known-issues table with severity levels. *Met.*
+- **TD-9** Example outputs must be correct. *Met. One gap: the ids shown (e.g. `2`) assume an empty table, so the docs should say so.*
+
+### User guide (UG)
+- **UG-1** Short and task-focused: prerequisites, quick start, save, search, paginate. *Met.*
+- **UG-2** Explains search behavior: case-insensitive for ASCII, empty term returns all notes, `%` and `_` act as wildcards. *Met.*
+- **UG-3** Warns users not to pass untrusted input to `search_notes`. *Met.*
+- **UG-4** Explains the paging quirk with a concrete example. *Met.*
+- **UG-5** Troubleshooting table covering missing table, wrong working directory, locked database, and apostrophe errors. *Met.*
+- **UG-6** Links to the technical reference by file name. *Gap: it says "see the technical reference" but gives no link. It should link to `notes_service_technical.md`.*
+
+### Minor fixes found during review
+- `notes_service.md` says `paginate(range(30), 0)` "returns 11 items" and that a page past the end "returns an empty list". With a `range` input it actually returns a `range`, not a list. This doesn't matter if that file is removed.
+- `notes_service_technical.md`, Resource management: "leave locks held" is overstated. A lock is only held while a transaction is still open (for example, after a failed insert). Reword or narrow the claim.
+- `notes_service_technical.md` example: add "assuming an empty table" next to the id values.
+
+## 4. Open decisions (need the orchestrator or a human)
+1. **The duplicate `notes_service.md`.** Options: (a) delete it, which is a file deletion and needs approval; (b) replace its content with a pointer to the two current docs; (c) keep it, at the risk of the two technical docs drifting apart. Recommendation: (b), or (a) if approved.
+2. **`API_KEY` exposure.** The docs correctly flag it, but the key itself is still in the source and needs rotating. This is a security action, not documentation work.
+
+## 5. Handoff
+- Technical writer: apply UG-6, the TD-9 note and the minor fixes. Act on decision 4.1 once it is made.
+- Security reviewer: confirm the vulnerability disclosure in the docs is acceptable, and own the key rotation.
+
+INCOMPLETE - tokens in/out: 161758/25129
+metrics written to wf5_docs.metrics.json
+exit 1

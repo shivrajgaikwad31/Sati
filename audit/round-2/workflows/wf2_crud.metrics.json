@@ -1,0 +1,458 @@
+{
+  "project": "wf2_crud",
+  "totals": {
+    "calls": 15,
+    "input_tokens": 109,
+    "output_tokens": 107028,
+    "cache_read_tokens": 1062672,
+    "cache_write_tokens": 337633,
+    "cost_usd": 3.1960833,
+    "failures": 0,
+    "retries": 2,
+    "cache_hits": 0
+  },
+  "per_agent": {
+    "requirements-analyst": {
+      "calls": 1,
+      "input_tokens": 2,
+      "output_tokens": 6111,
+      "cache_read_tokens": 3639,
+      "cache_write_tokens": 415,
+      "cost_usd": 0.0625154,
+      "seconds": 32.87583999999333,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "software-architect": {
+      "calls": 1,
+      "input_tokens": 6,
+      "output_tokens": 3012,
+      "cache_read_tokens": 11545,
+      "cache_write_tokens": 1406,
+      "cost_usd": 0.069603,
+      "seconds": 36.92188370000804,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    },
+    "api-designer": {
+      "calls": 1,
+      "input_tokens": 6,
+      "output_tokens": 6038,
+      "cache_read_tokens": 11525,
+      "cache_write_tokens": 1387,
+      "cost_usd": 0.130024,
+      "seconds": 53.65540459996555,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    },
+    "design-system-engineer": {
+      "calls": 1,
+      "input_tokens": 2,
+      "output_tokens": 3430,
+      "cache_read_tokens": 3055,
+      "cache_write_tokens": 1142,
+      "cost_usd": 0.0374645,
+      "seconds": 21.211743099964224,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "frontend-developer": {
+      "calls": 1,
+      "input_tokens": 4,
+      "output_tokens": 3345,
+      "cache_read_tokens": 17418,
+      "cache_write_tokens": 12783,
+      "cost_usd": 0.0671573,
+      "seconds": 24.33623010001611,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "backend-developer": {
+      "calls": 2,
+      "input_tokens": 17,
+      "output_tokens": 25481,
+      "cache_read_tokens": 176682,
+      "cache_write_tokens": 53193,
+      "cost_usd": 0.6725014,
+      "seconds": 197.6288915000041,
+      "failures": 0,
+      "retries": 1,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5",
+        "claude-opus-5-5"
+      ]
+    },
+    "unit-testing-agent": {
+      "calls": 1,
+      "input_tokens": 7,
+      "output_tokens": 4368,
+      "cache_read_tokens": 63535,
+      "cache_write_tokens": 27982,
+      "cost_usd": 0.1200025,
+      "seconds": 35.10415369999828,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "integration-testing-agent": {
+      "calls": 1,
+      "input_tokens": 8,
+      "output_tokens": 8824,
+      "cache_read_tokens": 100849,
+      "cache_write_tokens": 40539,
+      "cost_usd": 0.1996884,
+      "seconds": 59.59575139998924,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "code-review-agent": {
+      "calls": 2,
+      "input_tokens": 18,
+      "output_tokens": 12337,
+      "cache_read_tokens": 226537,
+      "cache_write_tokens": 79050,
+      "cost_usd": 0.5181174000000001,
+      "seconds": 126.53648229996907,
+      "failures": 0,
+      "retries": 1,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5",
+        "claude-opus-5-5"
+      ]
+    },
+    "appsec-reviewer": {
+      "calls": 1,
+      "input_tokens": 7,
+      "output_tokens": 14386,
+      "cache_read_tokens": 89424,
+      "cache_write_tokens": 39267,
+      "cost_usd": 0.5019678,
+      "seconds": 137.66540119994897,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    },
+    "api-security-agent": {
+      "calls": 1,
+      "input_tokens": 9,
+      "output_tokens": 9056,
+      "cache_read_tokens": 99987,
+      "cache_write_tokens": 31020,
+      "cost_usd": 0.3562534,
+      "seconds": 90.09332290000748,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    },
+    "build-error-resolver": {
+      "calls": 1,
+      "input_tokens": 6,
+      "output_tokens": 817,
+      "cache_read_tokens": 39795,
+      "cache_write_tokens": 15553,
+      "cost_usd": 0.051044,
+      "seconds": 8.699569699994754,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "authentication-authorisation-agent": {
+      "calls": 1,
+      "input_tokens": 17,
+      "output_tokens": 9823,
+      "cache_read_tokens": 218681,
+      "cache_write_tokens": 33896,
+      "cost_usd": 0.4097442,
+      "seconds": 104.10211069998331,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    }
+  },
+  "per_model": {
+    "anthropic/claude-sonnet-5-5": {
+      "calls": 8.0,
+      "input_tokens": 494879.0,
+      "output_tokens": 42373.0,
+      "cost_usd": 0.8456121,
+      "failures": 0.0
+    },
+    "anthropic/claude-opus-5-5": {
+      "calls": 7.0,
+      "input_tokens": 905535.0,
+      "output_tokens": 64655.0,
+      "cost_usd": 2.3504712,
+      "failures": 0.0
+    }
+  },
+  "cache_hit_rate": 0.0,
+  "peak_concurrency": 4,
+  "savings": {
+    "tokens_from_cache": 0,
+    "usd_from_cache": 0.0,
+    "usd_from_routing": 0.845612
+  },
+  "audit_log": [
+    {
+      "timestamp": "2026-11-29T13:21:31+00:00",
+      "kind": "allocation",
+      "agent_id": "requirements-analyst",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4514 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:22:04+00:00",
+      "kind": "allocation",
+      "agent_id": "software-architect",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~4634 in / 8000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:22:04+00:00",
+      "kind": "allocation",
+      "agent_id": "api-designer",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~4628 in / 8000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:22:04+00:00",
+      "kind": "allocation",
+      "agent_id": "design-system-engineer",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4633 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:22:57+00:00",
+      "kind": "allocation",
+      "agent_id": "frontend-developer",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~5136 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:22:57+00:00",
+      "kind": "allocation",
+      "agent_id": "backend-developer",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~5140 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:23:47+00:00",
+      "kind": "changes_applied",
+      "agent_id": "frontend-developer",
+      "detail": "index.html"
+    },
+    {
+      "timestamp": "2026-11-29T13:23:48+00:00",
+      "kind": "allocation",
+      "agent_id": "backend-developer",
+      "detail": "model claude-opus-5-5 (tier standard; attempt 2: escalated for reliability); granted ~5646 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:26:16+00:00",
+      "kind": "changes_applied",
+      "agent_id": "backend-developer",
+      "detail": "api.py, tasks_repo.py, test_tasks.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:26:16+00:00",
+      "kind": "allocation",
+      "agent_id": "unit-testing-agent",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~6477 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:26:16+00:00",
+      "kind": "allocation",
+      "agent_id": "integration-testing-agent",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~6477 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:26:16+00:00",
+      "kind": "allocation",
+      "agent_id": "code-review-agent",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~6472 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:26:16+00:00",
+      "kind": "allocation",
+      "agent_id": "appsec-reviewer",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~6477 in / 8000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:26:16+00:00",
+      "kind": "allocation",
+      "agent_id": "api-security-agent",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~6481 in / 8000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:28:33+00:00",
+      "kind": "changes_applied",
+      "agent_id": "unit-testing-agent",
+      "detail": "test_tasks.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:28:33+00:00",
+      "kind": "changes_applied",
+      "agent_id": "integration-testing-agent",
+      "detail": "test_integration.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:28:33+00:00",
+      "kind": "changes_applied",
+      "agent_id": "appsec-reviewer",
+      "detail": "test_security.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:28:33+00:00",
+      "kind": "changes_applied",
+      "agent_id": "api-security-agent",
+      "detail": "test_api_security.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:28:34+00:00",
+      "kind": "allocation",
+      "agent_id": "code-review-agent",
+      "detail": "model claude-opus-5-5 (tier standard; attempt 2: escalated for reliability); granted ~6872 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:30:33+00:00",
+      "kind": "test_run",
+      "agent_id": "master-orchestrator",
+      "detail": "python -m pytest -q: FAILED (exit 1)"
+    },
+    {
+      "timestamp": "2026-11-29T13:30:33+00:00",
+      "kind": "allocation",
+      "agent_id": "build-error-resolver",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~7449 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:30:42+00:00",
+      "kind": "changes_applied",
+      "agent_id": "build-error-resolver",
+      "detail": "api.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:30:42+00:00",
+      "kind": "allocation",
+      "agent_id": "authentication-authorisation-agent",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~7583 in / 8000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:32:26+00:00",
+      "kind": "changes_applied",
+      "agent_id": "authentication-authorisation-agent",
+      "detail": "api.py, test_api_security.py, test_host_access.py, test_integration.py, test_security.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:33:15+00:00",
+      "kind": "test_run",
+      "agent_id": "master-orchestrator",
+      "detail": "python -m pytest -q: passed"
+    }
+  ],
+  "budget": {
+    "total_tokens": 2000000,
+    "used_tokens": 1507442,
+    "remaining_tokens": 492558,
+    "reserve_tokens": 400000,
+    "essential_used_tokens": 1119794,
+    "spent_usd": 3.196083,
+    "spend_limit_usd": null
+  },
+  "model_calls": 15,
+  "cache": {
+    "enabled": true,
+    "entries": 5,
+    "hits": 0,
+    "misses": 15
+  },
+  "agents": {
+    "requirements-analyst": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "software-architect": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "api-designer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "design-system-engineer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "frontend-developer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "backend-developer": {
+      "state": "COMPLETED",
+      "attempts": 2
+    },
+    "unit-testing-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "integration-testing-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "code-review-agent": {
+      "state": "COMPLETED",
+      "attempts": 2
+    },
+    "appsec-reviewer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "api-security-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "build-error-resolver": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "authentication-authorisation-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    }
+  }
+}

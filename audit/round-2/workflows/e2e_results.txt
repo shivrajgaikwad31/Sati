@@ -1,0 +1,8 @@
+clean workflow run start Sun Nov 29 13:20:58 GMTST 2026
+wf1_feature exit=0 |  | hidden acceptance: 1 passed in 0.02s
+wf2_crud exit=0 |  | hidden acceptance: 1 failed, 1 passed in 0.15s
+wf3_bugfix exit=0 |  | hidden acceptance: 1 passed in 0.02s
+usage limit hit; stopping
+clean workflow run end Sun Nov 29 13:34:07 GMTST 2026
+wf4_security exit=0 (clean run)
+wf5_docs exit=0 (clean run)

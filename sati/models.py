@@ -1,0 +1,187 @@
+"""Immutable domain types shared across the orchestration platform."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+
+
+class AgentState(str, Enum):
+    """Lifecycle states. Every specialised agent starts INACTIVE."""
+
+    INACTIVE = "INACTIVE"
+    SELECTED = "SELECTED"
+    QUEUED = "QUEUED"
+    ACTIVE = "ACTIVE"
+    REVIEW = "REVIEW"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    STOPPED = "STOPPED"
+
+
+class Phase(int, Enum):
+    """Development stages, executed in ascending order."""
+
+    DISCOVERY = 1
+    DESIGN = 2
+    BUILD = 3
+    VERIFY = 4
+    RELEASE = 5
+
+
+class ModelTier(str, Enum):
+    """How much reasoning an agent's work needs; mapped to an LLM model."""
+
+    DEEP = "deep"
+    STANDARD = "standard"
+    LIGHT = "light"
+
+
+class Complexity(str, Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+class OperatingMode(str, Enum):
+    """REVIEW (default) asks a human before sensitive actions. AUTO only logs."""
+
+    REVIEW = "review"
+    AUTO = "auto"
+
+
+class SensitiveAction(str, Enum):
+    """Actions that always need human approval in REVIEW mode."""
+
+    ARCHITECTURE_CHANGE = "architecture_change"
+    DESTRUCTIVE_DB_OPERATION = "destructive_db_operation"
+    FILE_DELETION = "file_deletion"
+    EXTERNAL_COMMUNICATION = "external_communication"
+    FINANCIAL_TRANSACTION = "financial_transaction"
+    PRODUCTION_DEPLOYMENT = "production_deployment"
+    SECURITY_DECISION = "security_decision"
+    # Raised by the Master Agent itself, never reported by a specialist.
+    BUDGET_OVERRUN = "budget_overrun"
+    # A change to a file the Master later executes (tests, build, CI config).
+    EXECUTION_CONFIG_CHANGE = "execution_config_change"
+
+
+MASTER_ONLY_ACTIONS = frozenset({SensitiveAction.BUDGET_OVERRUN,
+                                 SensitiveAction.EXECUTION_CONFIG_CHANGE})
+
+
+@dataclass(frozen=True)
+class AgentSpec:
+    """A registered specialised agent. Pure description: it cannot run itself."""
+
+    agent_id: str
+    name: str
+    domain: str
+    phase: Phase
+    triggers: frozenset[str]
+    tier: ModelTier
+    description: str
+
+
+@dataclass(frozen=True)
+class Selection:
+    agent_id: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class TaskAnalysis:
+    """The Master Agent's understanding of a request."""
+
+    objective: str
+    complexity: Complexity
+    technologies: tuple[str, ...]
+    selections: tuple[Selection, ...]
+    analyzer: str
+    notes: tuple[str, ...] = ()
+
+    @property
+    def selected_ids(self) -> tuple[str, ...]:
+        return tuple(s.agent_id for s in self.selections)
+
+
+@dataclass(frozen=True)
+class Stage:
+    """Agents in one stage run in parallel; stages run in sequence."""
+
+    phase: Phase
+    agent_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ActivationPlan:
+    analysis: TaskAnalysis
+    stages: tuple[Stage, ...]
+    not_required_count: int
+
+    @property
+    def agent_ids(self) -> tuple[str, ...]:
+        return tuple(a for stage in self.stages for a in stage.agent_ids)
+
+
+@dataclass(frozen=True)
+class FileChange:
+    """One file change made by an agent in its isolated workspace."""
+
+    path: str  # relative POSIX path inside the project
+    action: str  # "added" | "modified" | "deleted"
+    content: bytes | None
+    base_sha: str | None  # hash of the project file when the workspace was copied
+
+
+@dataclass(frozen=True)
+class ExecutionResult:
+    """What an executor returns for one agent task."""
+
+    summary: str
+    deliverable: str
+    blocked: bool = False
+    sensitive_actions: tuple[SensitiveAction, ...] = ()
+    additional_expertise: tuple[str, ...] = ()
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    from_cache: bool = False
+    changes: tuple[FileChange, ...] = ()  # applied by the Master only after approval
+    workspace_notes: tuple[str, ...] = ()  # edits that could not be carried over
+
+    @property
+    def total_tokens(self) -> int:
+        return self.input_tokens + self.output_tokens + self.cache_read_tokens + self.cache_write_tokens
+
+
+@dataclass(frozen=True)
+class AgentRun:
+    """One agent's execution record. Replaced, never mutated, on each transition."""
+
+    agent_id: str
+    state: AgentState = AgentState.INACTIVE
+    attempts: int = 0
+    result: ExecutionResult | None = None
+    error: str | None = None
+    history: tuple[AgentState, ...] = field(default=(AgentState.INACTIVE,))
+
+
+@dataclass(frozen=True)
+class OrchestrationReport:
+    request: str
+    plan: ActivationPlan
+    runs: tuple[AgentRun, ...]
+    events: tuple[str, ...]
+    total_input_tokens: int
+    total_output_tokens: int
+    escalations: tuple[str, ...] = ()  # issues the Master Agent raised to the human
+    files_changed: tuple[str, ...] = ()  # applied after approval
+    test_runs: tuple = ()  # sati.testing.TestRun records, in order
+    # A build request ran with edit rights but applied no change (round-2 audit finding).
+    undelivered: bool = False
+
+    @property
+    def succeeded(self) -> bool:
+        return not self.undelivered and all(r.state == AgentState.COMPLETED for r in self.runs)

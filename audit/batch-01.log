@@ -1,0 +1,24 @@
+batch 1: 20 agents (product-manager .. event-driven-architect)
+  OPERATIONAL            product-manager
+  OPERATIONAL            requirements-analyst
+  OPERATIONAL            business-analyst
+  OPERATIONAL            user-researcher
+  OPERATIONAL            competitor-analyst
+  OPERATIONAL            market-researcher
+  OPERATIONAL            product-strategist
+  OPERATIONAL            stakeholder-liaison
+  OPERATIONAL            user-story-writer
+  OPERATIONAL            acceptance-criteria-author
+  BLOCKED                roadmap-planner
+  BLOCKED                pricing-strategist
+  BLOCKED                software-architect
+  OPERATIONAL            solution-architect
+  BLOCKED                database-architect
+  BLOCKED                api-designer
+  BLOCKED                system-designer
+  BLOCKED                cloud-architect
+  BLOCKED                integration-architect
+  BLOCKED                event-driven-architect
+usage limit or missing CLI detected: stopping; rerun later to resume
+status: BLOCKED 9, NOT TESTED 136, OPERATIONAL 11 (total 156)
+exit 0

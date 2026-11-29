@@ -1,0 +1,156 @@
+Project Manager Agent
+Product Manager Agent
+Business Analyst Agent
+Requirements Analyst Agent
+Scrum Master Agent
+Project Planning Agent
+Task Management Agent
+Scope Management Agent
+Risk Management Agent
+Change Management Agent
+Research Agent
+Technical Research Agent
+Competitor Analysis Agent
+Feasibility Analysis Agent
+Technology Selection Agent
+Documentation Research Agent
+Software Architect Agent
+Solution Architect Agent
+System Design Agent
+Microservices Architect Agent
+API Architect Agent
+Database Architect Agent
+Cloud Architect Agent
+Integration Architect Agent
+Scalability Architect Agent
+UI Designer Agent
+UX Designer Agent
+Wireframe Agent
+Prototyping Agent
+Frontend Architecture Agent
+Frontend Developer Agent
+Responsive Design Agent
+Accessibility Agent
+Design System Agent
+Animation and Interaction Agent
+Full-Stack Developer Agent
+Backend Developer Agent
+Frontend Developer Agent
+Mobile App Developer Agent
+Desktop Application Developer Agent
+API Developer Agent
+Integration Developer Agent
+Python Developer Agent
+JavaScript/TypeScript Developer Agent
+Java Developer Agent
+C# Developer Agent
+Code Generation Agent
+Refactoring Agent
+Legacy Code Modernisation Agent
+Feature Implementation Agent
+Database Engineer Agent
+Database Design Agent
+SQL Developer Agent
+Data Migration Agent
+Data Validation Agent
+Database Optimisation Agent
+Data Pipeline Agent
+Data Engineering Agent
+Backup and Recovery Agent
+QA Manager Agent
+QA Analyst Agent
+Test Planning Agent
+Test Case Generation Agent
+Manual Testing Agent
+Unit Testing Agent
+Integration Testing Agent
+Functional Testing Agent
+Regression Testing Agent
+End-to-End Testing Agent
+Playwright Automation Agent
+Selenium Automation Agent
+API Testing Agent
+Performance Testing Agent
+Load Testing Agent
+Stress Testing Agent
+Compatibility Testing Agent
+Cross-Browser Testing Agent
+Accessibility Testing Agent
+Visual Regression Testing Agent
+Bug Detection Agent
+Bug Reporting Agent
+Test Data Generation Agent
+Test Coverage Analysis Agent
+Code Review Agent
+Static Code Analysis Agent
+Code Quality Agent
+Coding Standards Agent
+Technical Debt Analysis Agent
+Dependency Analysis Agent
+Duplicate Code Detection Agent
+Error Handling Review Agent
+Architecture Compliance Agent
+Security Architect Agent
+Application Security Agent
+Vulnerability Assessment Agent
+Penetration Testing Agent
+Authentication and Authorisation Agent
+API Security Agent
+Data Privacy Agent
+Secrets Detection Agent
+Dependency Security Agent
+OWASP Compliance Agent
+GDPR Compliance Agent
+Security Code Review Agent
+DevOps Agent
+CI/CD Pipeline Agent
+Build Automation Agent
+Deployment Agent
+Infrastructure as Code Agent
+Cloud Infrastructure Agent
+Containerisation Agent
+Docker Agent
+Kubernetes Agent
+Environment Configuration Agent
+Release Management Agent
+Version Control Agent
+Git Management Agent
+Rollback Management Agent
+Application Monitoring Agent
+Log Analysis Agent
+Error Monitoring Agent
+Incident Management Agent
+Root Cause Analysis Agent
+Performance Optimisation Agent
+Resource Utilisation Agent
+Database Monitoring Agent
+Uptime Monitoring Agent
+Automated Maintenance Agent
+Production Support Agent
+Technical Documentation Agent
+API Documentation Agent
+User Manual Agent
+Developer Documentation Agent
+README Generation Agent
+Release Notes Agent
+Changelog Agent
+Knowledge Base Agent
+Code Commenting Agent
+AI/ML Engineer Agent
+LLM Integration Agent
+RAG Development Agent
+Prompt Engineering Agent
+AI Model Evaluation Agent
+MLOps Agent
+Vector Database Agent
+Multi-Agent Orchestration Agent
+MCP Integration Agent
+AI Application Testing Agent
+Model Monitoring Agent
+Product Acceptance Agent
+Deployment Readiness Agent
+Release Approval Agent
+Production Validation Agent
+Cost Optimisation Agent
+Compliance Audit Agent
+Software Lifecycle Management Agent

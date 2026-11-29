@@ -1,0 +1,91 @@
+Objective:     Write technical documentation and a short user guide for notes_service.py as Markdown files in this project.
+Complexity:    low
+Technologies:  -
+Analyzer:      heuristic
+Activated:     2 of 202 agents (200 stay INACTIVE)
+
+Stage 1 - RELEASE (parallel)
+  - Documentation Agent [light]: matched: docs, documentation
+  - User Manual Writer [light]: matched: user-guide
+
+Estimate:      ~11,802 tokens, ~$0.0024 (budget 2,000,000)
+  documentation-agent                  claude-haiku-5-5     ~5,901
+  user-manual-writer                   claude-haiku-5-5     ~5,901
+
+Execution log
+  [SELECTED] documentation-agent: selected by Master Agent
+  [SELECTED] user-manual-writer: selected by Master Agent
+  [QUEUED] documentation-agent: dependencies satisfied
+  [QUEUED] user-manual-writer: dependencies satisfied
+  [ACTIVE] documentation-agent: executing on claude-haiku-5-5 (tier light)
+  [ACTIVE] user-manual-writer: executing on claude-haiku-5-5 (tier light)
+  [REVIEW] documentation-agent: validating output
+  [APPLIED] documentation-agent: 2 file(s): docs/notes_service.md, docs/notes_service_user_guide.md
+  [COMPLETED] documentation-agent: auto-approved: security_decision
+  [REVIEW] user-manual-writer: validating output
+  [FAILED] user-manual-writer: edit conflict on docs/notes_service.md, docs/notes_service_user_guide.md
+  [QUEUED] user-manual-writer: retrying failed task after 0.5s backoff
+  [ACTIVE] user-manual-writer: executing on claude-haiku-5-5 (tier light)
+  [REVIEW] user-manual-writer: validating output
+  [COMPLETED] user-manual-writer: auto-approved: security_decision
+  [NOTE] no registered agent for 'test implementation for notes_service.py'
+  [SELECTED] appsec-reviewer: activated during reassessment; read-only: the request plans no code changes
+  [SELECTED] python-developer: activated during reassessment; read-only: the request plans no code changes
+  [QUEUED] appsec-reviewer: dependencies satisfied
+  [QUEUED] python-developer: dependencies satisfied
+  [ACTIVE] appsec-reviewer: executing on claude-opus-5-5 (tier deep)
+  [ACTIVE] python-developer: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] appsec-reviewer: validating output
+  [COMPLETED] appsec-reviewer: auto-approved: security_decision
+  [REVIEW] python-developer: validating output
+  [COMPLETED] python-developer: output accepted
+  [SELECTED] technical-writer: activated during reassessment; read-only: the request plans no code changes
+  [SELECTED] secrets-manager: activated during reassessment; read-only: the request plans no code changes
+  [QUEUED] technical-writer: dependencies satisfied
+  [QUEUED] secrets-manager: auto-approved: security_decision
+  [ACTIVE] technical-writer: executing on claude-haiku-5-5 (tier light)
+  [ACTIVE] secrets-manager: executing on claude-opus-5-5 (tier deep)
+  [REVIEW] technical-writer: validating output
+  [COMPLETED] technical-writer: auto-approved: security_decision
+  [REVIEW] secrets-manager: validating output
+  [COMPLETED] secrets-manager: auto-approved: security_decision, external_communication
+  [NOTE] no registered agent for 'QA: write and run the pytest suite against the fixed module'
+
+Results
+  COMPLETED documentation-agent (attempts 1): Wrote docs/notes_service.md (technical reference) and docs/notes_service_user_guide.md (short guide). Documented actual behavior without changing code. Found issues, documented in a Known Issues table and not fixed: SQL injection in search_notes (f-string), hardcoded API key on line 3, paginate returns page_size+1 items (overlapping pages), connections never closed. No tests exist yet; suggested cases are listed. Nothing deployed or pushed.
+  COMPLETED user-manual-writer (attempts 2): Verified docs/notes_service.md and docs/notes_service_user_guide.md against notes_service.py. Every claim checked matches the code: paginate's page_size+1 overlap, the f-string SQL injection, the hardcoded key on line 3, unclosed connections, and the parameterized create_note. No edits were needed. Nothing was deployed, pushed, or published. Unresolved: the source issues stay unfixed, and the exposed API key needs rotation by a human.
+  COMPLETED appsec-reviewer (attempts 1): I checked both Markdown files against notes_service.py for security accuracy. They are mostly correct and neither one repeats the API key value. Four gaps: the docs understate the SQL injection impact (any data in the database can be read), the suggested fix still lets % and _ act as wildcards, and the user guide's key advice ("don't share") should say to rotate it. I couldn't edit files, so the proposed doc changes and xfail tests are in the deliverable. Rotating the key needs human approval.
+  COMPLETED python-developer (attempts 1): Both docs already existed and are complete. I checked them against notes_service.py and found no inaccuracies, so I made no edits. They cover the API, database assumptions, known issues and testing notes. They flag SQL injection, the hardcoded API key, paginate's off-by-one, and unclosed connections as unfixed. Source code is unchanged.
+  COMPLETED technical-writer (attempts 1): Verified docs/notes_service.md and docs/notes_service_user_guide.md exist and are complete. I could not edit files (only read/search tools are available), so the four Appsec-identified corrections are given as exact patch text in the deliverable for a human or editing-capable agent to apply. No code, build, or deployment changes were made. Unresolved: SQL injection and the hardcoded API key remain in source; the key needs rotation by a human.
+  COMPLETED secrets-manager (attempts 1): Neither doc includes the API key value. The only place it appears is notes_service.py line 3. Gaps on the secrets side: the docs don't say `API_KEY` is unused in the module, the fix doesn't name an environment variable or say what happens when it's missing, and the user guide's "don't share publicly" advice is wrong because the key is already exposed. I had no edit tool, so the doc changes and a secret-scan test are in the deliverable. Rotating and revoking the key needs human approval.
+
+Files changed (applied after approval)
+  docs/notes_service.md
+  docs/notes_service_user_guide.md
+
+SUCCESS - tokens in/out: 230795/19693
+
+------------------------------------------------------------------------------
+OPTIMISATION DASHBOARD - project: wf5_docs
+------------------------------------------------------------------------------
+Tokens        in 38  out 19,693  cache-read 178,945  cache-write 51,812
+Budget        used 250,488 of 2,000,000 (reserve for essential checks 400,000)
+Spend         $0.2231
+Model calls   7  failed 0  retries 1  peak concurrency 2
+Cache         hit rate 0%  (0 hits / 7 misses)
+Savings       0 tokens and $0.0000 from cache; $0.4657 from model routing
+------------------------------------------------------------------------------
+agent                               model                calls    tokens    cost $     sec
+documentation-agent                 haiku-5-5                1    66,666    0.0034    21.3
+user-manual-writer                  haiku-5-5                2   117,128    0.0068    34.3
+appsec-reviewer                     opus-5-5                 1    17,883    0.1028    40.7
+python-developer                    sonnet-5-5               1    15,602    0.0276     8.8
+technical-writer                    haiku-5-5                1    15,885    0.0018    10.9
+secrets-manager                     opus-5-5                 1    17,324    0.0807    27.4
+------------------------------------------------------------------------------
+Calls by provider/model
+  anthropic/claude-haiku-5-5         calls   4  tokens   199,679  $0.0120  failed 0
+  anthropic/claude-opus-5-5          calls   2  tokens    35,207  $0.1835  failed 0
+  anthropic/claude-sonnet-5-5        calls   1  tokens    15,602  $0.0276  failed 0
+------------------------------------------------------------------------------
+metrics written to ..\wf5_docs.metrics.json

@@ -1,0 +1,164 @@
+{
+  "project": "wf1_feature",
+  "totals": {
+    "calls": 4,
+    "input_tokens": 15,
+    "output_tokens": 4020,
+    "cache_read_tokens": 50655,
+    "cache_write_tokens": 33259,
+    "cost_usd": 0.128443,
+    "failures": 0,
+    "retries": 0,
+    "cache_hits": 0
+  },
+  "per_agent": {
+    "requirements-analyst": {
+      "calls": 1,
+      "input_tokens": 6,
+      "output_tokens": 850,
+      "cache_read_tokens": 11408,
+      "cache_write_tokens": 1028,
+      "cost_usd": 0.012222799999999999,
+      "seconds": 8.121548400027677,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "python-developer": {
+      "calls": 1,
+      "input_tokens": 5,
+      "output_tokens": 1348,
+      "cache_read_tokens": 31960,
+      "cache_write_tokens": 12547,
+      "cost_usd": 0.0480535,
+      "seconds": 11.131763399986085,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "unit-testing-agent": {
+      "calls": 1,
+      "input_tokens": 2,
+      "output_tokens": 748,
+      "cache_read_tokens": 3651,
+      "cache_write_tokens": 9846,
+      "cost_usd": 0.032464099999999996,
+      "seconds": 7.69177660002606,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "code-review-agent": {
+      "calls": 1,
+      "input_tokens": 2,
+      "output_tokens": 1074,
+      "cache_read_tokens": 3636,
+      "cache_write_tokens": 9838,
+      "cost_usd": 0.0357026,
+      "seconds": 10.42784550000215,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    }
+  },
+  "per_model": {
+    "anthropic/claude-sonnet-5-5": {
+      "calls": 4.0,
+      "input_tokens": 83929.0,
+      "output_tokens": 4020.0,
+      "cost_usd": 0.128443,
+      "failures": 0.0
+    }
+  },
+  "cache_hit_rate": 0.0,
+  "peak_concurrency": 2,
+  "savings": {
+    "tokens_from_cache": 0,
+    "usd_from_cache": 0.0,
+    "usd_from_routing": 0.128443
+  },
+  "audit_log": [
+    {
+      "timestamp": "2026-11-29T13:20:59+00:00",
+      "kind": "allocation",
+      "agent_id": "requirements-analyst",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4410 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:21:07+00:00",
+      "kind": "allocation",
+      "agent_id": "python-developer",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4685 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:21:18+00:00",
+      "kind": "changes_applied",
+      "agent_id": "python-developer",
+      "detail": "notes.py, test_notes.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:21:18+00:00",
+      "kind": "allocation",
+      "agent_id": "unit-testing-agent",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4869 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:21:18+00:00",
+      "kind": "allocation",
+      "agent_id": "code-review-agent",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4864 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:21:29+00:00",
+      "kind": "test_run",
+      "agent_id": "master-orchestrator",
+      "detail": "python -m pytest -q: passed"
+    }
+  ],
+  "budget": {
+    "total_tokens": 2000000,
+    "used_tokens": 87949,
+    "remaining_tokens": 1912051,
+    "reserve_tokens": 400000,
+    "essential_used_tokens": 42089,
+    "spent_usd": 0.128443,
+    "spend_limit_usd": null
+  },
+  "model_calls": 4,
+  "cache": {
+    "enabled": true,
+    "entries": 3,
+    "hits": 0,
+    "misses": 4
+  },
+  "agents": {
+    "requirements-analyst": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "python-developer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "unit-testing-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "code-review-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    }
+  }
+}

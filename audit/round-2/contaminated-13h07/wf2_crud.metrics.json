@@ -1,0 +1,426 @@
+{
+  "project": "wf2_crud",
+  "totals": {
+    "calls": 13,
+    "input_tokens": 95,
+    "output_tokens": 91950,
+    "cache_read_tokens": 968441,
+    "cache_write_tokens": 280103,
+    "cost_usd": 2.3892809,
+    "failures": 0,
+    "retries": 1,
+    "cache_hits": 0
+  },
+  "per_agent": {
+    "requirements-analyst": {
+      "calls": 1,
+      "input_tokens": 2,
+      "output_tokens": 6518,
+      "cache_read_tokens": 3639,
+      "cache_write_tokens": 416,
+      "cost_usd": 0.06658789999999999,
+      "seconds": 36.08290819998365,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "software-architect": {
+      "calls": 1,
+      "input_tokens": 6,
+      "output_tokens": 4161,
+      "cache_read_tokens": 11549,
+      "cache_write_tokens": 1399,
+      "cost_usd": 0.0925488,
+      "seconds": 45.193995199981146,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    },
+    "api-designer": {
+      "calls": 1,
+      "input_tokens": 6,
+      "output_tokens": 6080,
+      "cache_read_tokens": 11558,
+      "cache_write_tokens": 1405,
+      "cost_usd": 0.1309606,
+      "seconds": 57.023478400020394,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    },
+    "design-system-engineer": {
+      "calls": 1,
+      "input_tokens": 4,
+      "output_tokens": 3437,
+      "cache_read_tokens": 7261,
+      "cache_write_tokens": 1454,
+      "cost_usd": 0.0387391,
+      "seconds": 21.80179619998671,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "frontend-developer": {
+      "calls": 1,
+      "input_tokens": 4,
+      "output_tokens": 3594,
+      "cache_read_tokens": 17115,
+      "cache_write_tokens": 13148,
+      "cost_usd": 0.0705295,
+      "seconds": 22.833933099987917,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "backend-developer": {
+      "calls": 2,
+      "input_tokens": 19,
+      "output_tokens": 31580,
+      "cache_read_tokens": 233362,
+      "cache_write_tokens": 59776,
+      "cost_usd": 0.8097255,
+      "seconds": 232.82709480001358,
+      "failures": 0,
+      "retries": 1,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5",
+        "claude-opus-5-5"
+      ]
+    },
+    "unit-testing-agent": {
+      "calls": 1,
+      "input_tokens": 9,
+      "output_tokens": 4384,
+      "cache_read_tokens": 98794,
+      "cache_write_tokens": 30468,
+      "cost_usd": 0.1299074,
+      "seconds": 34.151609599997755,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "integration-testing-agent": {
+      "calls": 1,
+      "input_tokens": 10,
+      "output_tokens": 6356,
+      "cache_read_tokens": 130889,
+      "cache_write_tokens": 37230,
+      "cost_usd": 0.1697439,
+      "seconds": 44.963319700036664,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "code-review-agent": {
+      "calls": 1,
+      "input_tokens": 6,
+      "output_tokens": 5115,
+      "cache_read_tokens": 68260,
+      "cache_write_tokens": 34051,
+      "cost_usd": 0.1431155,
+      "seconds": 41.73102489998564,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "appsec-reviewer": {
+      "calls": 1,
+      "input_tokens": 8,
+      "output_tokens": 11764,
+      "cache_read_tokens": 137773,
+      "cache_write_tokens": 43276,
+      "cost_usd": 0.47924659999999997,
+      "seconds": 111.40544780000346,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    },
+    "e2e-testing-agent": {
+      "calls": 1,
+      "input_tokens": 7,
+      "output_tokens": 4595,
+      "cache_read_tokens": 62246,
+      "cache_write_tokens": 25848,
+      "cost_usd": 0.11680860000000001,
+      "seconds": 30.840770000009798,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    "build-error-resolver": {
+      "calls": 1,
+      "input_tokens": 14,
+      "output_tokens": 4366,
+      "cache_read_tokens": 185995,
+      "cache_write_tokens": 31632,
+      "cost_usd": 0.1413675,
+      "seconds": 34.00019610003801,
+      "failures": 0,
+      "retries": 0,
+      "cache_hits": 0,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    }
+  },
+  "per_model": {
+    "anthropic/claude-sonnet-5-5": {
+      "calls": 9.0,
+      "input_tokens": 786747.0,
+      "output_tokens": 49724.0,
+      "cost_usd": 1.0443023,
+      "failures": 0.0
+    },
+    "anthropic/claude-opus-5-5": {
+      "calls": 4.0,
+      "input_tokens": 461892.0,
+      "output_tokens": 42226.0,
+      "cost_usd": 1.3449786,
+      "failures": 0.0
+    }
+  },
+  "cache_hit_rate": 0.0,
+  "peak_concurrency": 4,
+  "savings": {
+    "tokens_from_cache": 0,
+    "usd_from_cache": 0.0,
+    "usd_from_routing": 1.044302
+  },
+  "audit_log": [
+    {
+      "timestamp": "2026-11-29T13:07:55+00:00",
+      "kind": "allocation",
+      "agent_id": "requirements-analyst",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4514 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:08:32+00:00",
+      "kind": "allocation",
+      "agent_id": "software-architect",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~4631 in / 8000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:08:32+00:00",
+      "kind": "allocation",
+      "agent_id": "api-designer",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~4626 in / 8000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:08:32+00:00",
+      "kind": "allocation",
+      "agent_id": "design-system-engineer",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~4630 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:09:29+00:00",
+      "kind": "allocation",
+      "agent_id": "frontend-developer",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~5096 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:09:29+00:00",
+      "kind": "allocation",
+      "agent_id": "backend-developer",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~5100 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:10:30+00:00",
+      "kind": "changes_applied",
+      "agent_id": "frontend-developer",
+      "detail": "index.html"
+    },
+    {
+      "timestamp": "2026-11-29T13:10:30+00:00",
+      "kind": "allocation",
+      "agent_id": "backend-developer",
+      "detail": "model claude-opus-5-5 (tier standard; attempt 2: escalated for reliability); granted ~5633 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:13:22+00:00",
+      "kind": "changes_applied",
+      "agent_id": "backend-developer",
+      "detail": "api.py, tasks_repo.py, test_api.py, test_tasks_repo.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:13:22+00:00",
+      "kind": "allocation",
+      "agent_id": "unit-testing-agent",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~6452 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:13:22+00:00",
+      "kind": "allocation",
+      "agent_id": "integration-testing-agent",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~6452 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:13:22+00:00",
+      "kind": "allocation",
+      "agent_id": "code-review-agent",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~6447 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:13:22+00:00",
+      "kind": "allocation",
+      "agent_id": "appsec-reviewer",
+      "detail": "model claude-opus-5-5 (tier deep); granted ~6452 in / 8000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:15:14+00:00",
+      "kind": "changes_applied",
+      "agent_id": "unit-testing-agent",
+      "detail": "test_frontend_contract.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:15:14+00:00",
+      "kind": "changes_applied",
+      "agent_id": "integration-testing-agent",
+      "detail": "test_integration.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:15:14+00:00",
+      "kind": "changes_applied",
+      "agent_id": "appsec-reviewer",
+      "detail": "test_security.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:15:14+00:00",
+      "kind": "allocation",
+      "agent_id": "e2e-testing-agent",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~6858 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:15:44+00:00",
+      "kind": "changes_applied",
+      "agent_id": "e2e-testing-agent",
+      "detail": "test_e2e_playwright.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:16:35+00:00",
+      "kind": "test_run",
+      "agent_id": "master-orchestrator",
+      "detail": "python -m pytest -q: FAILED (exit 1)"
+    },
+    {
+      "timestamp": "2026-11-29T13:16:35+00:00",
+      "kind": "allocation",
+      "agent_id": "build-error-resolver",
+      "detail": "model claude-sonnet-5-5 (tier standard); granted ~7564 in / 4000 out, cap 32000"
+    },
+    {
+      "timestamp": "2026-11-29T13:17:09+00:00",
+      "kind": "changes_applied",
+      "agent_id": "build-error-resolver",
+      "detail": "api.py, index.html, test_security.py"
+    },
+    {
+      "timestamp": "2026-11-29T13:17:47+00:00",
+      "kind": "test_run",
+      "agent_id": "master-orchestrator",
+      "detail": "python -m pytest -q: FAILED (exit 1)"
+    },
+    {
+      "timestamp": "2026-11-29T13:17:47+00:00",
+      "kind": "escalation",
+      "agent_id": "master-orchestrator",
+      "detail": "tests still failing after 1 remediation round(s): python -m pytest -q"
+    }
+  ],
+  "budget": {
+    "total_tokens": 2000000,
+    "used_tokens": 1340589,
+    "remaining_tokens": 659411,
+    "reserve_tokens": 400000,
+    "essential_used_tokens": 711664,
+    "spent_usd": 2.389281,
+    "spend_limit_usd": null
+  },
+  "model_calls": 13,
+  "cache": {
+    "enabled": true,
+    "entries": 5,
+    "hits": 0,
+    "misses": 13
+  },
+  "agents": {
+    "requirements-analyst": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "software-architect": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "api-designer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "design-system-engineer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "frontend-developer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "backend-developer": {
+      "state": "COMPLETED",
+      "attempts": 2
+    },
+    "unit-testing-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "integration-testing-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "code-review-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "appsec-reviewer": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "e2e-testing-agent": {
+      "state": "COMPLETED",
+      "attempts": 1
+    },
+    "build-error-resolver": {
+      "state": "COMPLETED",
+      "attempts": 1
+    }
+  }
+}
