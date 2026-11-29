@@ -96,7 +96,7 @@ ISSUES = (
      "Reassessment ignored the planner's overlap rule; the better matcher exposed it.",
      "Reassessment skips agents in the same overlap group as one already in the run, with "
      "a NOTE naming it; test added."),
-    ("LOW", "OPEN", "Stale expected-failure marker after another agent's fix",
+    ("LOW", "FIXED (not yet re-run live)", "Stale expected-failure marker after another agent's fix",
      "wf2 re-run: test_sec4 marked @expectedFailure became an unexpected success; the one "
      "remediation round did not clear it, so the run ended INCOMPLETE.",
      "One agent records a known defect as a test while another agent fixes it.",
