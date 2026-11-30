@@ -133,6 +133,20 @@ def test_match_expertise_prefers_specialists(analyzer):
     assert analyzer.match_expertise("xyzzy") is None
 
 
+def test_agent_prompt_names_the_runtime_and_resource_rule(registry):
+    # wf2 live rerun 2: agents wrote tests that left SQLite connections open, which
+    # fails on Windows; they were never told which OS the tests run on.
+    import platform
+
+    from sati.executors import AgentTask
+    from sati.prompts import agent_user_prompt
+
+    task = AgentTask(registry.get("backend-developer"), "r", "o", (), (), "claude-sonnet-5-5")
+    prompt = agent_user_prompt(task)
+    assert f"Runtime: {platform.system()}" in prompt
+    assert "close files and database connections" in prompt
+
+
 @pytest.mark.parametrize("need, expected", [
     # Verbatim round-2 requests that the trigger-only scorer left unmatched.
     ("Backend Developer: fix suspected defects 1-3 in api.py", "backend-developer"),

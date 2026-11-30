@@ -107,12 +107,13 @@ ISSUES = (
      "round(s)', yet the verdict was SUCCESS and exit code 0.",
      "OrchestrationReport.succeeded checked agent states only, never the test runs.",
      "succeeded now also requires the last Master test run to pass; test added."),
-    ("MEDIUM", "OPEN", "Generated code leaks SQLite connections (fails on Windows)",
+    ("MEDIUM", "FIXED (live re-run pending)", "Generated code leaks SQLite connections (fails on Windows)",
      "wf2 re-run 2: 61 of 85 tests fail with PermissionError WinError 32 when temp "
      "directories are removed; build-error-resolver misdiagnosed it as a temp-dir problem.",
      "Agent output quality: connections not closed; Windows cannot delete open files.",
-     "Give agents the platform (OS) in their context and allow a second remediation "
-     "round; for now, review generated resource handling."),
+     "Every agent prompt now names the runtime OS/Python and says to close files and "
+     "connections; a locked-file error tells the resolver a handle is still open; "
+     "remediation rounds 1 -> 2 (only while tests are red). Tests added."),
     ("INFO", "NOTED", "Audit run contaminated by an unkilled runner",
      "13:07-13:19 logs archived in contaminated-13h07/; fixtures rebuilt and verified "
      "(project tests pass, hidden acceptance fails) before the clean run.",

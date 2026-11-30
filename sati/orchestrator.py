@@ -50,10 +50,14 @@ S = AgentState
 
 DEFAULT_MAX_ATTEMPTS = 2
 DEFAULT_MAX_ADDED_AGENTS = 8
-DEFAULT_REMEDIATION_ROUNDS = 1
+# wf2 live rerun 2: the single round misdiagnosed a failure and the run ended red. A
+# second round runs only while tests are still failing.
+DEFAULT_REMEDIATION_ROUNDS = 2
 REMEDIATION_AGENT = "build-error-resolver"  # existing agent that fixes failing builds/tests
 # unittest "unexpected success(es)" and pytest strict "XPASS".
 UNEXPECTED_SUCCESS = re.compile(r"unexpected success|xpass", re.IGNORECASE)
+LOCKED_FILE = re.compile(r"WinError 32|being used by another process|database is locked",
+                         re.IGNORECASE)
 
 
 @dataclass
@@ -450,6 +454,12 @@ class MasterOrchestrator:
             detail += ("\nAn unexpected success means a known defect is now fixed: "
                        "remove its expected-failure marker (unittest expectedFailure, "
                        "pytest xfail) instead of changing the code.")
+        if LOCKED_FILE.search(result.output_tail):
+            # wf2 live rerun 2: the resolver treated an open SQLite connection as a
+            # broken temp directory.
+            detail += ("\nA file is still open when it is deleted (Windows locks open "
+                       "files): find the connection or handle that is still open and close "
+                       "it, e.g. with a context manager or in teardown.")
         session.notes.append(("Master Orchestrator test run", detail))
         # A planned or earlier run of the resolver gets a fresh run for this round.
         self._set(session, AgentRun(REMEDIATION_AGENT), S.SELECTED,

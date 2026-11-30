@@ -6,11 +6,22 @@ addition is a short output-discipline rule so findings stay concise.
 
 from __future__ import annotations
 
+import platform
+
 from sati.executors import AgentTask
 from sati.models import AgentSpec, Phase
 
 # Bump when prompt wording changes: it is part of every cache key.
-PROMPT_VERSION = "3"
+PROMPT_VERSION = "4"
+
+# wf2 live rerun 2: generated tests left SQLite connections open, which only fails on
+# Windows (an open file cannot be deleted). Agents now know where the tests run.
+RUNTIME = (
+    f"Runtime: {platform.system()} {platform.release()}, Python "
+    f"{platform.python_version()}. The Master runs the tests here, so code and tests "
+    "must work on it: close files and database connections (use context managers) "
+    "before deleting them or their temporary directories."
+)
 
 PERMISSIONS = {
     Phase.DISCOVERY: "Read-only: read and search files; do not edit anything.",
@@ -56,6 +67,7 @@ def agent_user_prompt(task: AgentTask) -> str:
         f"Objective: {task.objective}",
         f"Technologies: {', '.join(task.technologies) or 'unspecified'}",
         f"Permissions: {PERMISSIONS[task.spec.phase]} {NO_EDIT_FALLBACK}",
+        RUNTIME,
     ]
     if task.decisions:
         parts.append("Recorded project decisions:\n" + "\n".join(f"- {d}" for d in task.decisions))

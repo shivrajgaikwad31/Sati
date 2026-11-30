@@ -232,8 +232,9 @@ def test_tests_still_failing_are_escalated_not_hidden(registry, tmp_path):
                         "build-error-resolver": [change("more.py", "still broken")]})
     report = build(registry, executor, tmp_path,
                    test_command=f"{PY} -c \"import sys; sys.exit(1)\"").run(FIX)
-    assert len(report.test_runs) == 2 and not report.test_runs[-1].passed
-    assert any("tests still failing" in e for e in report.escalations)
+    # Initial run plus one per remediation round (default 2), then escalated.
+    assert len(report.test_runs) == 3 and not report.test_runs[-1].passed
+    assert any("tests still failing after 2" in e for e in report.escalations)
 
 
 def test_no_test_run_without_changes(registry, tmp_path):
@@ -339,6 +340,36 @@ def test_tests_still_failing_after_remediation_make_the_run_incomplete(registry,
     assert all(r.state == S.COMPLETED for r in report.runs)
     assert report.test_runs and not report.test_runs[-1].passed
     assert not report.succeeded
+
+
+def test_second_remediation_round_runs_when_tests_stay_red(registry, tmp_path):
+    # wf2 live rerun 2: one repair round misdiagnosed the failure and the run ended red.
+    check = (f"{PY} -c \"import pathlib,sys; "
+             f"sys.exit(0 if pathlib.Path('fixed.txt').exists() else 1)\"")
+    rounds = {"n": 0}
+
+    def resolver(task):
+        rounds["n"] += 1
+        return [change("fixed.txt", "yes")] if rounds["n"] == 2 else [change(
+            f"attempt{rounds['n']}.txt", "no")]
+
+    executor = Editing({"python-developer": [change("notes.py", "code")],
+                        "build-error-resolver": resolver})
+    report = build(registry, executor, tmp_path, test_command=check).run(FIX)
+    assert [t.passed for t in report.test_runs] == [False, False, True]
+    assert report.succeeded and report.escalations == ()
+
+
+def test_locked_file_failure_tells_the_resolver_a_handle_is_still_open(registry, tmp_path):
+    # Verbatim wf2 error: generated tests left SQLite connections open on Windows.
+    output = ("PermissionError: [WinError 32] The process cannot access the file because "
+              "it is being used by another process: t.db")
+    check = f"{PY} -c \"import sys; print({output!r}); sys.exit(1)\""
+    executor = Editing({"python-developer": [change("notes.py", "code")]})
+    build(registry, executor, tmp_path, test_command=check).run(FIX)
+    fixer = next(t for t in executor.calls if t.spec.agent_id == "build-error-resolver")
+    guidance = " ".join(text for _, text in fixer.upstream)
+    assert "still open" in guidance and "close" in guidance
 
 
 def test_ordinary_failure_gets_no_marker_guidance(registry, tmp_path):
