@@ -1,9 +1,7 @@
-"""Security regression tests for the task tracker. Run: python -m unittest -v
+"""Security tests for the task tracker API and frontend (unittest, stdlib only).
 
-Tests decorated with @unittest.expectedFailure document KNOWN DEFECTS in
-production code (see the AppSec review). When a defect is fixed, the test will
-report "unexpected success" (which makes the run unsuccessful) - remove the
-decorator at that point so the fix stays locked in.
+Tests marked expectedFailure document open security defects in api.py
+(production code is not changed by the security review).
 """
 import http.client
 import json
@@ -13,144 +11,187 @@ import threading
 import unittest
 from pathlib import Path
 
-from api import TaskHandler, make_server
+from api import INDEX_PATH, make_server
 from tasks_repo import TaskRepository
 
-INDEX_HTML = Path(__file__).with_name("index.html")
-CSRF_TEXT_PLAIN_BODY = '{"title":"pwned=by-form"}'  # what <form enctype=text/plain> can emit
 
-
-class SecurityApiTestCase(unittest.TestCase):
+class SecurityServerCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.repo = TaskRepository(Path(tmp.name) / "sec.db")
-        self.server = make_server(self.repo, port=0)
-        self.port = self.server.server_address[1]
-        thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.addCleanup(tmp.cleanup)  # LIFO: runs after the server is stopped
+        server = make_server(TaskRepository(Path(tmp.name) / "t.db"), port=0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
-        self.addCleanup(thread.join, 5)
-        self.addCleanup(self.server.server_close)
-        self.addCleanup(self.server.shutdown)
 
-    def call(self, method, path, raw=None, headers=None):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        def stop():
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+        self.addCleanup(stop)
+        self.port = server.server_address[1]
+
+    def request(self, method, path, raw=None, headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         try:
-            conn.request(method, path, body=raw, headers=dict(headers or {}))
+            conn.request(method, path, body=raw, headers=headers or {})
             resp = conn.getresponse()
-            payload = resp.read()
+            data = resp.read()
+            return resp.status, {k.lower(): v for k, v in resp.getheaders()}, data
         finally:
             conn.close()
-        return resp, payload
 
     def post_json(self, body, content_type="application/json"):
-        return self.call("POST", "/api/tasks", raw=json.dumps(body),
-                         headers={"Content-Type": content_type})
+        return self.request(
+            "POST", "/api/tasks", json.dumps(body).encode(),
+            {"Content-Type": content_type},
+        )
+
+    def assert_alive(self):
+        status, _, _ = self.request("GET", "/api/tasks")
+        self.assertEqual(status, 200)
 
 
-class InjectionTests(SecurityApiTestCase):
-    def test_sql_metacharacters_in_title_are_stored_literally(self):
-        evil = "x'); DROP TABLE tasks;-- \" OR 1=1"
-        resp, _ = self.post_json({"title": evil})
-        self.assertEqual(resp.status, 201)
-        self.assertEqual([t["title"] for t in self.repo.list()], [evil])
+class InjectionTests(SecurityServerCase):
+    def test_sql_injection_title_stored_literally(self):
+        title = "a'); DROP TABLE tasks; --"
+        status, _, data = self.post_json({"title": title})
+        self.assertEqual(status, 201)
+        self.assertEqual(json.loads(data)["title"], title)
+        status, _, data = self.request("GET", "/api/tasks")
+        self.assertEqual((status, len(json.loads(data))), (200, 1))
 
-    def test_reflected_field_name_is_served_as_json_with_nosniff(self):
-        # json.dumps does not escape '<', so the protection is the JSON
-        # content type plus nosniff (and textContent in the frontend).
-        resp, payload = self.post_json({"title": "x", "<script>alert(1)</script>": 1})
-        self.assertEqual(resp.status, 400)
-        self.assertIn("application/json", resp.getheader("Content-Type"))
-        self.assertEqual(resp.getheader("X-Content-Type-Options"), "nosniff")
-        self.assertEqual(json.loads(payload)["error"]["code"], "unknown_field")
+    def test_sql_injection_in_path_is_404(self):
+        for path in ("/api/tasks/1%20OR%201=1", "/api/tasks/1;DROP", "/api/tasks/-1"):
+            status, _, _ = self.request("GET", path)
+            self.assertEqual(status, 404, path)
+        self.assert_alive()
 
-    def test_path_traversal_cannot_reach_source_files(self):
-        for path in ("/../api.py", "/index.html/../api.py", "/%2e%2e/api.py",
-                     "/api/tasks/../../tasks_repo.py", "/tasks.db", "/api.py"):
-            with self.subTest(path=path):
-                resp, payload = self.call("GET", path)
-                self.assertEqual(resp.status, 404)
-                self.assertNotIn(b"import", payload)
+    def test_html_title_returned_as_json_not_html(self):
+        payload = "<script>alert(1)</script><img src=x onerror=alert(1)>"
+        status, headers, data = self.post_json({"title": payload})
+        self.assertEqual(status, 201)
+        self.assertIn("application/json", headers["content-type"])
+        self.assertEqual(json.loads(data)["title"], payload)
 
-
-class RequestParsingTests(SecurityApiTestCase):
-    def test_bad_content_length_values_rejected(self):
-        for value, status in (("-1", 400), ("abc", 400), ("1e3", 400),
-                              ("99999999999999999999", 413)):
-            with self.subTest(content_length=value):
-                resp, _ = self.call("POST", "/api/tasks", headers={
-                    "Content-Type": "application/json", "Content-Length": value})
-                self.assertEqual(resp.status, status)
-        self.assertEqual(self.repo.list(), [])
-
-    def test_ids_beyond_int64_do_not_reach_sqlite(self):
-        resp, _ = self.call("GET", "/api/tasks/" + "9" * 19)
-        self.assertEqual(resp.status, 404)
+    def test_type_confusion_on_done_rejected(self):
+        for bad in ("true", 1, [], {}):
+            status, _, _ = self.post_json({"title": "a", "done": bad})
+            self.assertEqual(status, 400, repr(bad))
 
 
-class CrossOriginTests(SecurityApiTestCase):
-    def test_no_cors_headers_are_emitted(self):
-        resp, _ = self.call("GET", "/api/tasks", headers={"Origin": "https://evil.example"})
-        self.assertIsNone(resp.getheader("Access-Control-Allow-Origin"))
+class PathTraversalTests(SecurityServerCase):
+    def test_traversal_does_not_serve_source(self):
+        for path in ("/../api.py", "/index.html/../api.py", "/api.py",
+                     "/api/tasks/../../tasks.db", "/%2e%2e/api.py"):
+            status, _, data = self.request("GET", path)
+            self.assertEqual(status, 404, path)
+            self.assertNotIn(b"import", data, path)
 
-    def test_preflight_is_not_approved(self):
-        resp, _ = self.call("OPTIONS", "/api/tasks/1", headers={
+
+class RobustnessTests(SecurityServerCase):
+    def test_negative_content_length_rejected(self):
+        status, _, _ = self.request(
+            "POST", "/api/tasks", None,
+            {"Content-Type": "application/json", "Content-Length": "-5"})
+        self.assertEqual(status, 400)
+        self.assert_alive()
+
+    def test_oversized_content_length_rejected_without_body(self):
+        status, _, _ = self.request(
+            "POST", "/api/tasks", None,
+            {"Content-Type": "application/json", "Content-Length": "100000000"})
+        self.assertEqual(status, 413)
+        self.assert_alive()
+
+    def test_deeply_nested_json_does_not_crash_or_leak(self):
+        raw = b"[" * 50000  # below MAX_BODY, deep enough for RecursionError
+        status, _, data = self.request(
+            "POST", "/api/tasks", raw, {"Content-Type": "application/json"})
+        self.assertIn(status, (400, 500))
+        body = json.loads(data)
+        self.assertEqual(set(body), {"error"})
+        self.assertNotIn("Traceback", body["error"])
+        self.assert_alive()
+
+    def test_lone_surrogate_title_does_not_crash_server(self):
+        raw = b'{"title": "\\ud800"}'
+        status, _, data = self.request(
+            "POST", "/api/tasks", raw, {"Content-Type": "application/json"})
+        self.assertIn(status, (400, 500))
+        self.assertIn("error", json.loads(data))
+        self.assert_alive()
+
+
+class CorsTests(SecurityServerCase):
+    def test_no_cors_headers_for_foreign_origin(self):
+        _, headers, _ = self.request(
+            "GET", "/api/tasks", headers={"Origin": "https://evil.example"})
+        self.assertNotIn("access-control-allow-origin", headers)
+
+    def test_preflight_not_granted(self):
+        status, headers, _ = self.request("OPTIONS", "/api/tasks/1", headers={
             "Origin": "https://evil.example",
-            "Access-Control-Request-Method": "DELETE"})
-        self.assertIsNone(resp.getheader("Access-Control-Allow-Origin"))
-        self.assertIsNone(resp.getheader("Access-Control-Allow-Methods"))
-
-    def test_json_with_charset_is_accepted(self):
-        resp, _ = self.post_json({"title": "ok"}, "application/json; charset=utf-8")
-        self.assertEqual(resp.status, 201)
-
-    def test_localhost_host_headers_are_accepted(self):
-        for host in (f"127.0.0.1:{self.port}", f"localhost:{self.port}"):
-            with self.subTest(host=host):
-                resp, _ = self.call("GET", "/api/tasks", headers={"Host": host})
-                self.assertEqual(resp.status, 200)
-
-    @unittest.expectedFailure  # DEFECT SEC-1: CSRF via simple (text/plain) POST
-    def test_non_json_content_type_is_rejected(self):
-        resp, _ = self.call("POST", "/api/tasks", raw=CSRF_TEXT_PLAIN_BODY,
-                            headers={"Content-Type": "text/plain"})
-        self.assertEqual(resp.status, 415)
-        self.assertEqual(self.repo.list(), [])
-
-    @unittest.expectedFailure  # DEFECT SEC-2: no Host allow-list (DNS rebinding)
-    def test_foreign_host_header_is_rejected(self):
-        resp, _ = self.call("GET", "/api/tasks", headers={"Host": "attacker.example"})
-        self.assertIn(resp.status, (400, 421))
+            "Access-Control-Request-Method": "DELETE",
+        })
+        self.assertNotIn("access-control-allow-origin", headers)
+        self.assertNotIn("access-control-allow-methods", headers)
+        self.assertGreaterEqual(status, 400)
 
 
-class HardeningTests(SecurityApiTestCase):
-    @unittest.expectedFailure  # DEFECT SEC-3: no socket timeout (slow-body DoS)
-    def test_handler_has_socket_timeout(self):
-        self.assertIsNotNone(TaskHandler.timeout)
-        self.assertLessEqual(TaskHandler.timeout, 30)
+class OpenDefectTests(SecurityServerCase):
+    """Documented defects. Remove expectedFailure once api.py is fixed."""
 
-    @unittest.expectedFailure  # DEFECT SEC-4: no anti-framing / CSP on index
-    def test_index_forbids_framing(self):
-        resp, _ = self.call("GET", "/")
-        csp = resp.getheader("Content-Security-Policy") or ""
-        xfo = (resp.getheader("X-Frame-Options") or "").upper()
-        self.assertTrue("frame-ancestors 'none'" in csp or xfo == "DENY")
+    @unittest.expectedFailure
+    def test_csrf_text_plain_post_rejected(self):
+        # A cross-site <form enctype="text/plain"> or no-cors fetch can send
+        # this without a CORS preflight; the server parses it as JSON anyway.
+        status, _, _ = self.post_json({"title": "csrf"}, content_type="text/plain")
+        self.assertEqual(status, 415)
+
+    @unittest.expectedFailure
+    def test_foreign_origin_write_rejected(self):
+        status, _, _ = self.request(
+            "POST", "/api/tasks", b'{"title": "x"}',
+            {"Content-Type": "application/json", "Origin": "https://evil.example"})
+        self.assertEqual(status, 403)
+
+    @unittest.expectedFailure
+    def test_dns_rebinding_foreign_host_rejected(self):
+        status, _, _ = self.request(
+            "GET", "/api/tasks", headers={"Host": "evil.example:8000"})
+        self.assertIn(status, (400, 403, 421))
+
+    @unittest.expectedFailure
+    def test_nosniff_header_present(self):
+        _, headers, _ = self.request("GET", "/api/tasks")
+        self.assertEqual(headers.get("x-content-type-options"), "nosniff")
+
+    @unittest.expectedFailure
+    def test_index_has_anti_framing_protection(self):
+        _, headers, _ = self.request("GET", "/")
+        xfo = headers.get("x-frame-options", "").upper()
+        csp = headers.get("content-security-policy", "")
+        self.assertTrue(xfo in ("DENY", "SAMEORIGIN") or "frame-ancestors" in csp)
 
 
 class FrontendStaticTests(unittest.TestCase):
     def setUp(self):
-        self.source = INDEX_HTML.read_text(encoding="utf-8")
+        self.html = INDEX_PATH.read_text(encoding="utf-8")
 
-    def test_no_html_injection_sinks(self):
-        sinks = r"\b(innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\s*\(|new\s+Function)"
-        self.assertIsNone(re.search(sinks, self.source))
+    def test_no_dangerous_dom_sinks(self):
+        for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML",
+                     "document.write", "eval(", "new Function"):
+            self.assertNotIn(sink, self.html, sink)
 
-    def test_no_third_party_scripts(self):
-        self.assertIsNone(re.search(r"<script[^>]+src\s*=", self.source, re.I))
+    def test_task_title_rendered_with_text_content(self):
+        self.assertRegex(self.html, r"\.textContent\s*=\s*task\.title")
 
-    def test_fetch_uses_same_origin_relative_api(self):
-        self.assertIn('const API = "/api/tasks";', self.source)
-        self.assertNotRegex(self.source, r"fetch\(\s*['\"]https?://")
+    def test_no_external_scripts(self):
+        self.assertIsNone(re.search(r"<script[^>]+src=", self.html, re.I))
+
+    def test_fetch_uses_relative_api_path(self):
+        self.assertIn('const API = "/api/tasks"', self.html)
 
 
 if __name__ == "__main__":

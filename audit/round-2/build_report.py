@@ -20,13 +20,12 @@ STATUSES = ("OPERATIONAL", "PARTIALLY OPERATIONAL", "BLOCKED", "FAILED", "DISABL
 WORKFLOW_ROWS = (
     ("wf1_feature", "Feature: count_by_tag() + unit test", "PASS",
      "Applied by python-developer; Master test run passed; hidden acceptance passed."),
-    ("wf2_crud", "Full-stack CRUD, 2 live re-runs after fixes", "FAIL (agent code; verdict bug fixed)",
-     "Re-run 1: hidden acceptance 2/2; 1 unexpected success (stale xfail); python-developer "
-     "overlapped backend-developer and was stopped. Re-run 2: hidden acceptance 2/2; 3 "
-     "conflict retries all stayed on sonnet; no overlap; but the generated tests leave "
-     "SQLite connections open, so on Windows 61 of 85 tests fail at temp-dir cleanup "
-     "(WinError 32) and 1 remediation round did not fix it. The run printed SUCCESS "
-     "anyway - fixed. Archives: before-wf2-rerun/, before-wf2-rerun-2/."),
+    ("wf2_crud", "Full-stack CRUD, 3rd live re-run after fixes", "PASS",
+     "SUCCESS, exit 0: Master tests passed first time; independent run 83 passed / 6 "
+     "xfailed / 0 failed; hidden acceptance 2/2; no WinError 32 (was 61 failures); 13 "
+     "calls (was 16). Edit-conflict retry stayed on sonnet. Earlier re-runs found the "
+     "overlap, stale-xfail, false-SUCCESS and Windows-leak issues; archives in "
+     "before-wf2-rerun/, -2/, -3/."),
     ("wf3_bugfix", "Bug fix: paginate() off-by-one + regression test", "PASS",
      "Root cause found by 3 agents independently; minimal fix (removed + 1); Master tests "
      "passed; hidden acceptance passed."),
@@ -107,7 +106,7 @@ ISSUES = (
      "round(s)', yet the verdict was SUCCESS and exit code 0.",
      "OrchestrationReport.succeeded checked agent states only, never the test runs.",
      "succeeded now also requires the last Master test run to pass; test added."),
-    ("MEDIUM", "FIXED (live re-run pending)", "Generated code leaks SQLite connections (fails on Windows)",
+    ("MEDIUM", "FIXED (confirmed live)", "Generated code leaks SQLite connections (fails on Windows)",
      "wf2 re-run 2: 61 of 85 tests fail with PermissionError WinError 32 when temp "
      "directories are removed; build-error-resolver misdiagnosed it as a temp-dir problem.",
      "Agent output quality: connections not closed; Windows cannot delete open files.",

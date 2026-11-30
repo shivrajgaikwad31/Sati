@@ -19,14 +19,14 @@ Reconciliation: 202 + 0 + 0 + 0 + 0 + 0 = 202 of 202.
 
 Requested inventory vs registry: ADDED 46, EQUIVALENT 51, EXACT 29, PARTIAL 30.
 
-End-to-end workflows: 4 of 5 pass (4 clean, the rest with findings).
+End-to-end workflows: 5 of 5 pass (5 clean, the rest with findings).
 
 ## B. Workflows (clean run)
 
 | Workflow | Request | Verdict | Evidence | Calls | Output tokens |
 |---|---|---|---|---|---|
 | wf1_feature | Feature: count_by_tag() + unit test | **PASS** | Applied by python-developer; Master test run passed; hidden acceptance passed. | 4 | 4,020 |
-| wf2_crud | Full-stack CRUD, 2 live re-runs after fixes | **FAIL (agent code; verdict bug fixed)** | Re-run 1: hidden acceptance 2/2; 1 unexpected success (stale xfail); python-developer overlapped backend-developer and was stopped. Re-run 2: hidden acceptance 2/2; 3 conflict retries all stayed on sonnet; no overlap; but the generated tests leave SQLite connections open, so on Windows 61 of 85 tests fail at temp-dir cleanup (WinError 32) and 1 remediation round did not fix it. The run printed SUCCESS anyway - fixed. Archives: before-wf2-rerun/, before-wf2-rerun-2/. | 16 | 100,257 |
+| wf2_crud | Full-stack CRUD, 3rd live re-run after fixes | **PASS** | SUCCESS, exit 0: Master tests passed first time; independent run 83 passed / 6 xfailed / 0 failed; hidden acceptance 2/2; no WinError 32 (was 61 failures); 13 calls (was 16). Edit-conflict retry stayed on sonnet. Earlier re-runs found the overlap, stale-xfail, false-SUCCESS and Windows-leak issues; archives in before-wf2-rerun/, -2/, -3/. | 13 | 79,746 |
 | wf3_bugfix | Bug fix: paginate() off-by-one + regression test | **PASS** | Root cause found by 3 agents independently; minimal fix (removed + 1); Master tests passed; hidden acceptance passed. | 6 | 6,166 |
 | wf4_security | Security assessment, no code changes | **PASS** | notes_service.py byte-identical after the run; SQL injection and hardcoded key found with line evidence; 4 specialists added on reassessment. | 5 | 15,171 |
 | wf5_docs | Technical doc + user guide (re-run after fixes) | **PASS** | Both docs written (1,217 words), code unchanged, secret not reproduced. The 4 agents added on reassessment ran read-only, so no stray test file. 1 edit conflict, retried on the same model (haiku), not escalated. Earlier run archived in before-open-fixes/. | 7 | 19,693 |
@@ -47,7 +47,7 @@ End-to-end workflows: 4 of 5 pass (4 clean, the rest with findings).
 | MEDIUM | FIXED (not yet re-run live) | Reassessment added an overlapping implementer | wf2 re-run: python-developer added beside backend-developer; 2 edit conflicts on api.py/tasks_repo.py, then STOPPED out of retries (2 wasted sessions). | Reassessment ignored the planner's overlap rule; the better matcher exposed it. | Reassessment skips agents in the same overlap group as one already in the run, with a NOTE naming it; test added. |
 | LOW | FIXED (not yet re-run live) | Stale expected-failure marker after another agent's fix | wf2 re-run: test_sec4 marked @expectedFailure became an unexpected success; the one remediation round did not clear it, so the run ended INCOMPLETE. | One agent records a known defect as a test while another agent fixes it. | When the failing output reports an unexpected success / XPASS, the Master tells build-error-resolver to remove the marker instead of changing the code; tests added. |
 | HIGH | FIXED | Run reported SUCCESS while the final tests failed | wf2 re-run 2: '[TESTS] FAILED' then 'tests still failing after 1 remediation round(s)', yet the verdict was SUCCESS and exit code 0. | OrchestrationReport.succeeded checked agent states only, never the test runs. | succeeded now also requires the last Master test run to pass; test added. |
-| MEDIUM | FIXED (live re-run pending) | Generated code leaks SQLite connections (fails on Windows) | wf2 re-run 2: 61 of 85 tests fail with PermissionError WinError 32 when temp directories are removed; build-error-resolver misdiagnosed it as a temp-dir problem. | Agent output quality: connections not closed; Windows cannot delete open files. | Every agent prompt now names the runtime OS/Python and says to close files and connections; a locked-file error tells the resolver a handle is still open; remediation rounds 1 -> 2 (only while tests are red). Tests added. |
+| MEDIUM | FIXED (confirmed live) | Generated code leaks SQLite connections (fails on Windows) | wf2 re-run 2: 61 of 85 tests fail with PermissionError WinError 32 when temp directories are removed; build-error-resolver misdiagnosed it as a temp-dir problem. | Agent output quality: connections not closed; Windows cannot delete open files. | Every agent prompt now names the runtime OS/Python and says to close files and connections; a locked-file error tells the resolver a handle is still open; remediation rounds 1 -> 2 (only while tests are red). Tests added. |
 | INFO | NOTED | Audit run contaminated by an unkilled runner | 13:07-13:19 logs archived in contaminated-13h07/; fixtures rebuilt and verified (project tests pass, hidden acceptance fails) before the clean run. | Stopping the background shell did not stop its child process, and the script was edited while running. | Clean run used a new script file; all workflow results above are from the clean run. |
 
 ## D. Retests
@@ -64,7 +64,7 @@ End-to-end workflows: 4 of 5 pass (4 clean, the rest with findings).
 ## E. Usage
 
 - Agent audit: 202 live calls, 1,197,308 tokens (output 331,144, cache read 580,586, cache write 285,168), 4.7 agent-hours.
-- Workflows: wf1_feature 4 calls, wf2_crud 16 calls, wf3_bugfix 6 calls, wf4_security 5 calls, wf5_docs 7 calls; API-equivalent estimate $3.18 (billed to the Claude plan, not charged).
+- Workflows: wf1_feature 4 calls, wf2_crud 13 calls, wf3_bugfix 6 calls, wf4_security 5 calls, wf5_docs 7 calls; API-equivalent estimate $2.49 (billed to the Claude plan, not charged).
 - Models: sonnet-5-5 138, opus-5-5 43, haiku-5-5 21.
 
 ## F. Every registered agent
