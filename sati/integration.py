@@ -15,11 +15,12 @@ from pathlib import Path
 
 from sati.allocation import PlanEstimate
 from sati.analyzer import HeuristicAnalyzer
-from sati.approval import AGENT_SENSITIVITY
+from sati.approval import AGENT_SENSITIVITY, assess_risk
 from sati.context import RELEVANT_PHASES
+from sati.intent import READ_ONLY_INTENTS, Intent
 from sati.models import ActivationPlan, AgentSpec, Phase
 from sati.policy import is_essential
-from sati.prompts import PERMISSIONS, agent_system_prompt
+from sati.prompts import PERMISSIONS, READ_ONLY_PERMISSION, agent_system_prompt
 from sati.registry import AgentRegistry
 from sati.routing import ModelRouter
 
@@ -58,7 +59,7 @@ def subagent_type(spec: AgentSpec) -> str:
 
 
 def agent_payload(spec: AgentSpec, router: ModelRouter, complexity, stage: int | None = None,
-                  reason: str = "") -> dict:
+                  reason: str = "", read_only: bool = False) -> dict:
     route = router.route(spec, complexity)
     return {
         "agent_id": spec.agent_id,
@@ -71,30 +72,41 @@ def agent_payload(spec: AgentSpec, router: ModelRouter, complexity, stage: int |
         "subagent_type": subagent_type(spec),
         "essential": is_essential(spec),
         "sensitive_actions": [a.value for a in AGENT_SENSITIVITY.get(spec.agent_id, ())],
-        "permissions": PERMISSIONS[spec.phase],
+        "permissions": READ_ONLY_PERMISSION if read_only else PERMISSIONS[spec.phase],
         "context_from_phases": sorted(p.name for p in RELEVANT_PHASES[spec.phase]),
         "system_prompt": agent_system_prompt(spec),
     }
 
 
 def plan_payload(registry: AgentRegistry, plan: ActivationPlan, estimate: PlanEstimate,
-                 router: ModelRouter) -> dict:
+                 router: ModelRouter, *, candidates: tuple[dict, ...] = (),
+                 facts: dict[str, str] | None = None) -> dict:
     a = plan.analysis
+    read_only = a.intent in READ_ONLY_INTENTS
     reasons = {s.agent_id: s.reason for s in a.selections}
     stages = []
     for number, stage in enumerate(plan.stages, start=1):
         stages.append({
             "stage": number, "phase": stage.phase.name, "parallel": len(stage.agent_ids) > 1,
-            "agents": [agent_payload(registry.get(i), router, a.complexity, number, reasons[i])
+            "agents": [agent_payload(registry.get(i), router, a.complexity, number, reasons[i],
+                                     read_only=read_only)
                        for i in stage.agent_ids],
         })
-    return {
+    payload = {
         "objective": a.objective, "complexity": a.complexity.value,
+        "intent": a.intent.value, "risk": assess_risk(plan).value,
+        # A question the Master can answer by reading code itself, with no agents.
+        "direct_answer": a.intent == Intent.QUESTION,
         "technologies": list(a.technologies), "analyzer": a.analyzer, "notes": list(a.notes),
         "activated": len(plan.agent_ids), "registered": len(registry),
+        "agent_ids": list(plan.agent_ids),
         "estimate": {"tokens": estimate.tokens, "list_price_usd": round(estimate.cost_usd, 4)},
         "stages": stages,
+        "project_facts": dict(facts or {}),
     }
+    if candidates:
+        payload["candidates"] = list(candidates)
+    return payload
 
 
 def resolve_agent(registry: AgentRegistry, key: str, router: ModelRouter, complexity) -> dict | None:

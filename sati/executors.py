@@ -39,6 +39,7 @@ class AgentTask:
     provider: str = "anthropic"
     # Added mid-run to a request that planned no code changes: may not edit files.
     read_only: bool = False
+    criteria: tuple[str, ...] = ()  # acceptance criteria the verifier must check
 
 
 class Executor(Protocol):

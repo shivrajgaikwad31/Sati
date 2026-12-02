@@ -270,7 +270,8 @@ def test_cached_sensitive_result_still_needs_approval(registry):
 def test_reserve_keeps_essential_checks_running(registry):
     from sati.benchmark import SimulatedExecutor  # bills realistic prompt sizes
 
-    resources = ResourceManager(token_budget=45_000, reserve_ratio=0.8)
+    # Calibrated to prompt size: 45K before the round-3 remits made prompts longer.
+    resources = ResourceManager(token_budget=55_000, reserve_ratio=0.8)
     report = orchestrator(registry, SimulatedExecutor(), resources=resources).run(AUTH)
     essential = {"requirements-analyst", "authentication-authorisation-agent",
                  "api-security-agent", "unit-testing-agent", "integration-testing-agent",

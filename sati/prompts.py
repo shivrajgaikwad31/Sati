@@ -10,9 +10,11 @@ import platform
 
 from sati.executors import AgentTask
 from sati.models import AgentSpec, Phase
+from sati.remits import remit_for
 
 # Bump when prompt wording changes: it is part of every cache key.
-PROMPT_VERSION = "4"
+# 5: remits, handover, acceptance criteria, read-only wording (round 3).
+PROMPT_VERSION = "5"
 
 # wf2 live rerun 2: generated tests left SQLite connections open, which only fails on
 # Windows (an open file cannot be deleted). Agents now know where the tests run.
@@ -42,16 +44,21 @@ NO_EDIT_FALLBACK = (
 CONCISE_OUTPUT_RULE = (
     "Keep summary under 80 words: report only findings, decisions, changes and "
     "unresolved issues. Put the work itself in deliverable. Do not restate the "
-    "upstream work you were given."
+    "upstream work you were given. In handover (max 120 words) give the next "
+    "specialist what it needs: decisions, interfaces, files touched and open issues. "
+    "Leave acceptance_criteria and criteria_results empty unless your remit asks for them."
 )
+READ_ONLY_PERMISSION = "Read-only: read and search files; do not edit anything."
 
 
 def agent_system_prompt(spec: AgentSpec) -> str:
+    remit = remit_for(spec.agent_id)
+    standards = f" Working standards: {remit}" if remit else ""
     return (
         f"You are the {spec.name}, one specialist in a team coordinated by a Master "
-        f"Orchestrator. Your remit: {spec.description}. Do only your part. Do not "
-        "perform work belonging to other specialists. If your work would change the "
-        "architecture, delete files, run destructive database operations, contact "
+        f"Orchestrator. Your remit: {spec.description}.{standards} Do only your part. "
+        "Do not perform work belonging to other specialists. If your work would change "
+        "the architecture, delete files, run destructive database operations, contact "
         "external parties, move money, deploy to production or make a security "
         "decision, list it in sensitive_actions; a human approves those. If you need "
         "expertise outside your remit, name it in additional_expertise instead of "
@@ -60,15 +67,28 @@ def agent_system_prompt(spec: AgentSpec) -> str:
     )
 
 
+def permissions_for(task: AgentTask) -> str:
+    if task.read_only:
+        return READ_ONLY_PERMISSION + " Put findings and proposed changes in your deliverable."
+    if task.spec.phase in (Phase.DISCOVERY, Phase.DESIGN):
+        # Round-3 live run: the "put the code in your deliverable" fallback made the
+        # requirements analyst write the implementation too. Read-only roles don't.
+        return PERMISSIONS[task.spec.phase]
+    return f"{PERMISSIONS[task.spec.phase]} {NO_EDIT_FALLBACK}"
+
+
 def agent_user_prompt(task: AgentTask) -> str:
     upstream = "\n".join(f"- {name}: {digest}" for name, digest in task.upstream) or "- none yet"
     parts = [
         f"User request: {task.request}",
         f"Objective: {task.objective}",
         f"Technologies: {', '.join(task.technologies) or 'unspecified'}",
-        f"Permissions: {PERMISSIONS[task.spec.phase]} {NO_EDIT_FALLBACK}",
+        f"Permissions: {permissions_for(task)}",
         RUNTIME,
     ]
+    if task.criteria:
+        parts.append("Acceptance criteria to verify (report each in criteria_results):\n"
+                     + "\n".join(f"{n}. {c}" for n, c in enumerate(task.criteria, start=1)))
     if task.decisions:
         parts.append("Recorded project decisions:\n" + "\n".join(f"- {d}" for d in task.decisions))
     parts.append(f"Work already completed by other agents:\n{upstream}")

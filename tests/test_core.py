@@ -117,9 +117,11 @@ def test_empty_request_is_rejected(analyzer):
         analyzer.analyze("   ")
 
 
-def test_unmatched_request_reports_a_note(analyzer):
+def test_unmatched_change_request_still_gets_an_implementer(analyzer):
+    # Round-3 review: unmatched requests used to plan nothing and exit 0.
     a = analyzer.analyze("zzzz qqqq")
-    assert a.selections == () and a.notes
+    assert "feature-implementer" in a.selected_ids
+    assert {"unit-testing-agent", "code-review-agent"} <= set(a.selected_ids)
 
 
 def test_tokenize_adds_synonyms_and_bigrams():

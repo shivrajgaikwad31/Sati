@@ -10,8 +10,9 @@ from __future__ import annotations
 from typing import Any
 
 from sati.analyzer import AnalysisError, apply_selection_policy, tokenize
-from sati.models import (MASTER_ONLY_ACTIONS, Complexity, ExecutionResult, Selection,
-                         SensitiveAction, TaskAnalysis)
+from sati.intent import Intent, classify_intent
+from sati.models import (MASTER_ONLY_ACTIONS, Complexity, CriterionResult, ExecutionResult,
+                         Selection, SensitiveAction, TaskAnalysis)
 from sati.registry import AgentRegistry
 
 ANALYZER_INSTRUCTIONS = (
@@ -38,8 +39,22 @@ EXECUTOR_SCHEMA: dict[str, Any] = {
                 a.value for a in SensitiveAction if a not in MASTER_ONLY_ACTIONS]},
         },
         "additional_expertise": {"type": "array", "items": {"type": "string"}},
+        # Round-3: structured handover and acceptance checking.
+        "handover": {"type": "string"},
+        "acceptance_criteria": {"type": "array", "items": {"type": "string"}},
+        "criteria_results": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"criterion": {"type": "string"}, "met": {"type": "boolean"},
+                               "evidence": {"type": "string"}},
+                "required": ["criterion", "met", "evidence"],
+                "additionalProperties": False,
+            },
+        },
     },
-    "required": ["summary", "deliverable", "status", "sensitive_actions", "additional_expertise"],
+    "required": ["summary", "deliverable", "status", "sensitive_actions", "additional_expertise",
+                 "handover", "acceptance_criteria", "criteria_results"],
     "additionalProperties": False,
 }
 
@@ -59,6 +74,7 @@ def analysis_schema(registry: AgentRegistry) -> dict[str, Any]:
             "complexity": {"type": "string", "enum": [c.value for c in Complexity]},
             "technologies": {"type": "array", "items": {"type": "string"}},
             "is_new_application": {"type": "boolean"},
+            "intent": {"type": "string", "enum": [i.value for i in Intent]},
             "selections": {
                 "type": "array",
                 "items": {
@@ -73,7 +89,7 @@ def analysis_schema(registry: AgentRegistry) -> dict[str, Any]:
             },
         },
         "required": ["objective", "complexity", "technologies",
-                     "is_new_application", "selections"],
+                     "is_new_application", "intent", "selections"],
         "additionalProperties": False,
     }
 
@@ -84,13 +100,17 @@ def parse_analysis(registry: AgentRegistry, request: str, data: dict[str, Any],
     try:
         raw = [Selection(s["agent_id"], s["reason"]) for s in data["selections"]
                if s["agent_id"] in registry]
-        new_app = bool(data["is_new_application"]) or "new-app" in tokenize(request)
+        # Older outputs without an intent fall back to the deterministic rules.
+        intent = Intent(data["intent"]) if "intent" in data else classify_intent(request)
+        new_app = intent == Intent.CHANGE and (
+            bool(data["is_new_application"]) or "new-app" in tokenize(request))
         objective, technologies = str(data["objective"]), tuple(data["technologies"])
     except (KeyError, TypeError, ValueError) as exc:
         raise AnalysisError(f"analysis output did not match the schema ({exc!r})") from exc
-    selections, complexity = apply_selection_policy(registry, raw, new_app=new_app)
+    selections, complexity = apply_selection_policy(registry, raw, new_app=new_app,
+                                                    intent=intent, request=request)
     return TaskAnalysis(objective=objective, complexity=complexity, technologies=technologies,
-                        selections=selections, analyzer=analyzer)
+                        selections=selections, analyzer=analyzer, intent=intent)
 
 
 def _is_placeholder(deliverable: str) -> bool:
@@ -113,5 +133,11 @@ def parse_result(data: dict[str, Any], usage: dict[str, int]) -> ExecutionResult
         blocked=data["status"] == "blocked",
         sensitive_actions=tuple(SensitiveAction(a) for a in data["sensitive_actions"]),
         additional_expertise=tuple(data["additional_expertise"]),
+        handover=str(data.get("handover") or ""),
+        acceptance_criteria=tuple(str(c) for c in data.get("acceptance_criteria") or ()
+                                  if str(c).strip()),
+        criteria_results=tuple(
+            CriterionResult(str(r["criterion"]), bool(r["met"]), str(r.get("evidence", "")))
+            for r in data.get("criteria_results") or ()),
         **usage,
     )

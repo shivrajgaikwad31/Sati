@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from sati.budget import HeuristicTokenCounter, TokenCounter
@@ -10,11 +10,14 @@ from sati.cache import ResultCache
 from sati.communication import CommunicationOptimiser
 from sati.context import ContextManager, FileIndex
 from sati.execution import ExecutionController
+from sati.journal import RunJournal
+from sati.lessons import LessonStore
 from sati.monitoring import UsageMonitor
 from sati.resources import ResourceManager
 
 CACHE_FILE = "cache.json"
 KNOWLEDGE_FILE = "knowledge.json"
+LESSONS_FILE = "lessons.json"
 
 
 @dataclass
@@ -27,6 +30,8 @@ class PlatformServices:
     cache: ResultCache | None = None
     project_root: Path | None = None  # where approved agent changes are applied
     test_command: str | None = None  # run by the Master after build/verify stages
+    journal: RunJournal | None = None  # checkpoints and reports (needs a state dir)
+    lessons: LessonStore = field(default_factory=LessonStore)  # remediation advice
 
     @classmethod
     def create(
@@ -57,4 +62,6 @@ class PlatformServices:
             **controller_kwargs)
         return cls(resources, context, controller, UsageMonitor(project),
                    counter or HeuristicTokenCounter(), cache,
-                   project_root=project_root, test_command=test_command)
+                   project_root=project_root, test_command=test_command,
+                   journal=RunJournal(state_dir) if state_dir else None,
+                   lessons=LessonStore(state_dir / LESSONS_FILE if state_dir else None))

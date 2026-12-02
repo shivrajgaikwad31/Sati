@@ -67,14 +67,16 @@ class ResourceAllocator:
     def prepare(self, spec: AgentSpec, request: str, analysis: TaskAnalysis,
                 request_tokens: frozenset[str],
                 completed: list[tuple[AgentSpec, ExecutionResult]], attempt: int,
-                notes: tuple[tuple[str, str], ...] = (), read_only: bool = False) -> Prepared:
+                notes: tuple[tuple[str, str], ...] = (), read_only: bool = False,
+                criteria: tuple[str, ...] = ()) -> Prepared:
         svc = self.services
         route = svc.resources.router.route(spec, analysis.complexity, attempt)
         ctx = svc.context.build(spec, request_tokens, completed)
         task = AgentTask(spec=spec, request=request, objective=analysis.objective,
                          technologies=analysis.technologies, upstream=notes + ctx.upstream,
                          model=route.profile.model, decisions=ctx.decisions, files=ctx.files,
-                         provider=route.profile.provider, read_only=read_only)
+                         provider=route.profile.provider, read_only=read_only,
+                         criteria=criteria)
         system, prompt = agent_system_prompt(spec), agent_user_prompt(task)
         estimate = svc.counter.count(system, prompt, route.profile.model) + self._overhead
         expected_out = EXPECTED_OUTPUT_TOKENS[spec.tier]

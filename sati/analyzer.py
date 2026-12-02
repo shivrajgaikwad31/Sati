@@ -15,6 +15,7 @@ import re
 from collections import defaultdict
 from typing import Protocol
 
+from sati.intent import Intent, classify_intent, has_no_change_phrase, is_diagnostic
 from sati.models import Complexity, Phase, Selection, TaskAnalysis
 from sati.registry import AgentRegistry
 
@@ -45,6 +46,10 @@ NEW_APP_PATTERN = re.compile(
 # request needs one frontend developer, not three. Other domains hold distinct
 # responsibilities (Docker vs deployment), so every match there is kept.
 CAPPED_DOMAINS = frozenset({"frontend", "backend", "mobile"})
+# Distinct responsibilities that happen to live in a capped domain (round-3 review:
+# a performance request lost its performance engineer to the frontend developer).
+UNCAPPED_AGENTS = frozenset({"web-performance-engineer", "mobile-performance-engineer",
+                             "pwa-developer"})
 # Agents in other domains that write the same artefact: keep one per request
 # unless another matches strongly (audit: two agents wrote duplicate tech docs).
 OVERLAP_GROUPS: dict[str, str] = {
@@ -76,15 +81,34 @@ class TaskAnalyzer(Protocol):
 CODE_CHANGE_WORDS = frozenset(
     "add implement fix bug refactor change modify update build develop code feature "
     "method function endpoint class".split())
-NO_CHANGE_PHRASES = ("do not change", "don't change", "without changing", "no code change",
-                     "read-only", "do not modify", "don't modify")
+DOC_FILE = re.compile(r"[\w./-]+\.(?:md|rst|txt|adoc)\b")
+CODE_FILE = re.compile(r"[\w./-]+(?:" + "|".join(re.escape(e) for e in EXTENSION_TOKENS)
+                       + r")\b")
+
+# Fallbacks so a plan is never empty (round-3 review: 3 of 7 probes selected nothing).
+QUESTION_FALLBACK = "software-architect"
+DIAGNOSE_FALLBACK = "root-cause-analyst"
+REVIEW_FALLBACK = "code-review-agent"
+IMPLEMENTER_FALLBACK = "feature-implementer"
+DOCS_FALLBACK = "technical-writer"
+# Agents the Master may always consider, whatever the keywords matched.
+GENERALISTS = ("requirements-analyst", "software-architect", "feature-implementer",
+               "backend-developer", "frontend-developer", "full-stack-developer",
+               "root-cause-analyst", "technical-writer", "code-review-agent",
+               "unit-testing-agent", "dependency-upgrader", "performance-optimiser")
 
 
 def _wants_code_change(lowered: str, tokens: set[str]) -> bool:
     """A named file implies a language specialist only for code-change requests."""
-    if any(p in lowered for p in NO_CHANGE_PHRASES):
+    if has_no_change_phrase(lowered):
         return False
     return bool(tokens & CODE_CHANGE_WORDS)
+
+
+def docs_only(request: str) -> bool:
+    """The request names documentation files and no code files."""
+    lowered = request.lower()
+    return bool(DOC_FILE.search(lowered)) and not CODE_FILE.search(lowered)
 
 
 def tokenize(text: str) -> frozenset[str]:
@@ -143,6 +167,8 @@ def overlap_group(registry: AgentRegistry, agent_id: str) -> str | None:
 
 
 def _overlap_group(registry: AgentRegistry, agent_id: str) -> str | None:
+    if agent_id in UNCAPPED_AGENTS:
+        return None
     domain = registry.get(agent_id).domain
     return domain if domain in CAPPED_DOMAINS else OVERLAP_GROUPS.get(agent_id)
 
@@ -177,16 +203,39 @@ def _complexity(registry: AgentRegistry, agent_ids: list[str], new_app: bool) ->
     return Complexity.LOW
 
 
+EDITING_PHASES = frozenset({Phase.BUILD, Phase.RELEASE})
+
+
+def _fallbacks(registry: AgentRegistry, chosen: dict[str, str], intent: Intent,
+               request: str) -> list[tuple[str, str]]:
+    """Agents a plan of this intent cannot do without, so no plan is ever empty."""
+    if intent == Intent.QUESTION:
+        return [] if chosen else [(QUESTION_FALLBACK, "explains the code base")]
+    if intent == Intent.INVESTIGATE:
+        if is_diagnostic(request):
+            return [(DIAGNOSE_FALLBACK, "diagnosis request: find the root cause")]
+        return [] if chosen else [(REVIEW_FALLBACK, "review request")]
+    if {registry.get(a).phase for a in chosen} & EDITING_PHASES:
+        return []
+    if docs_only(request):
+        return [(DOCS_FALLBACK, "documentation change with no implementer selected")]
+    # Round-3 probe: "Update the dependencies" planned an auditor and nobody to change code.
+    return [(IMPLEMENTER_FALLBACK, "change request with no implementer selected")]
+
+
 def apply_selection_policy(
     registry: AgentRegistry,
     selections: list[Selection],
     *,
     new_app: bool,
+    intent: Intent = Intent.CHANGE,
+    request: str = "",
 ) -> tuple[tuple[Selection, ...], Complexity]:
     """Master Agent companion rules, applied after any analyzer.
 
     These add the minimum supporting agents that the selected work implies
-    (tests and review for code changes, design for multi-layer work).
+    (tests and review for code changes, design for multi-layer work). Questions
+    and investigations change nothing, so they get no build companions.
     """
     chosen: dict[str, str] = {}
     for sel in selections:
@@ -197,24 +246,27 @@ def apply_selection_policy(
         chosen.setdefault(agent_id, reason)
 
     complexity = _complexity(registry, list(chosen), new_app)
+    for agent_id, reason in _fallbacks(registry, chosen, intent, request):
+        add(agent_id, reason)
     phases = {registry.get(a).phase for a in chosen}
     domains = {registry.get(a).domain for a in chosen}
 
-    if Phase.BUILD in phases:
-        add("unit-testing-agent", "code is being written or changed")
-        add("code-review-agent", "every code change is reviewed")
-        if complexity != Complexity.LOW:
-            add("requirements-analyst", "multi-area change needs clear requirements")
-            add("software-architect", "multi-area change needs a design")
-    if {"frontend", "backend"} <= domains or {"mobile", "backend"} <= domains:
-        add("integration-testing-agent", "client and server must work together")
-    if "authentication-authorisation-agent" in chosen:
-        add("api-security-agent", "auth changes expose API security risks")
-    if new_app:
-        for agent_id in ("product-manager", "requirements-analyst", "software-architect",
-                         "database-architect", "ui-ux-designer", "qa-manager",
-                         "documentation-agent"):
-            add(agent_id, "standard stage for a new application")
+    if intent == Intent.CHANGE:
+        if Phase.BUILD in phases:
+            add("unit-testing-agent", "code is being written or changed")
+            add("code-review-agent", "every code change is reviewed")
+            if complexity != Complexity.LOW:
+                add("requirements-analyst", "multi-area change needs clear requirements")
+                add("software-architect", "multi-area change needs a design")
+        if {"frontend", "backend"} <= domains or {"mobile", "backend"} <= domains:
+            add("integration-testing-agent", "client and server must work together")
+        if "authentication-authorisation-agent" in chosen:
+            add("api-security-agent", "auth changes expose API security risks")
+        if new_app:
+            for agent_id in ("product-manager", "requirements-analyst", "software-architect",
+                             "database-architect", "ui-ux-designer", "qa-manager",
+                             "documentation-agent"):
+                add(agent_id, "standard stage for a new application")
 
     ordered = [s for s in registry.all() if s.agent_id in chosen]
     result = tuple(Selection(s.agent_id, chosen[s.agent_id]) for s in ordered)
@@ -222,29 +274,57 @@ def apply_selection_policy(
     return result, complexity
 
 
+def candidates(registry: AgentRegistry, request: str, limit: int) -> tuple[dict, ...]:
+    """Shortlist for the Master: keyword matches by score, then the generalists."""
+    scores = score_agents(registry, tokenize(request))
+    ranked = sorted(scores, key=lambda a: -scores[a])[:limit]
+    return tuple({"agent_id": a, "name": registry.get(a).name, "domain": registry.get(a).domain,
+                  "phase": registry.get(a).phase.name, "keyword_score": scores.get(a, 0)}
+                 for a in dict.fromkeys([*ranked, *GENERALISTS]))
+
+
 class HeuristicAnalyzer:
     """Deterministic keyword-based analysis. Needs no network access."""
 
     name = "heuristic"
 
-    def __init__(self, registry: AgentRegistry):
+    def __init__(self, registry: AgentRegistry, *, intent: Intent | None = None,
+                 agents: tuple[str, ...] | None = None):
+        """``intent`` and ``agents`` let the Master override the keyword rules.
+
+        Companion rules still apply to a Master-chosen set, so essential checks
+        (tests, review, API security) cannot be dropped by choosing agents.
+        """
         self._registry = registry
         self._by_name = {spec.name.lower(): spec.agent_id for spec in registry.all()}
+        self._intent = intent
+        unknown = [a for a in agents or () if a not in registry]
+        if unknown:
+            raise AnalysisError("unknown agent id(s): " + ", ".join(unknown))
+        self._agents = tuple(dict.fromkeys(agents)) if agents else None
+        if self._agents is not None:
+            self.name = "master"
+
+    def _raw(self, tokens: frozenset[str]) -> list[Selection]:
+        if self._agents is not None:
+            return [Selection(a, "chosen by the Master Orchestrator") for a in self._agents]
+        scores = _cap_per_domain(self._registry, score_agents(self._registry, tokens))
+        return [
+            Selection(a, "matched: " + ", ".join(sorted(self._registry.get(a).triggers & tokens)))
+            for a in scores
+        ]
 
     def analyze(self, request: str) -> TaskAnalysis:
         if not request.strip():
             raise AnalysisError("request is empty")
         tokens = tokenize(request)
-        scores = _cap_per_domain(self._registry, score_agents(self._registry, tokens))
-        raw = [
-            Selection(a, "matched: " + ", ".join(sorted(self._registry.get(a).triggers & tokens)))
-            for a in scores
-        ]
-        new_app = "new-app" in tokens
-        selections, complexity = apply_selection_policy(self._registry, raw, new_app=new_app)
+        intent = self._intent or classify_intent(request)
+        new_app = "new-app" in tokens and intent == Intent.CHANGE
+        selections, complexity = apply_selection_policy(
+            self._registry, self._raw(tokens), new_app=new_app, intent=intent, request=request)
         notes = ("treated as a new application",) if new_app else ()
-        if not selections:
-            notes += ("no agent matched; refine the request or use the Claude analyzer",)
+        if intent != Intent.CHANGE:
+            notes += (f"intent: {intent.value}; agents run read-only",)
         return TaskAnalysis(
             objective=request.strip(),
             complexity=complexity,
@@ -252,6 +332,7 @@ class HeuristicAnalyzer:
             selections=selections,
             analyzer=self.name,
             notes=notes,
+            intent=intent,
         )
 
     def match_expertise(self, expertise: str) -> str | None:

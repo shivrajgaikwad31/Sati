@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+from enum import Enum
 from typing import Callable, Protocol
 
-from sati.models import OperatingMode, SensitiveAction
+from sati.intent import READ_ONLY_INTENTS
+from sati.models import ActivationPlan, OperatingMode, SensitiveAction
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +21,15 @@ IRREVERSIBLE_ACTIONS = frozenset({A.PRODUCTION_DEPLOYMENT, A.DESTRUCTIVE_DB_OPER
 # Also asked in AUTO mode: the Master runs the test command unsandboxed, so a changed
 # conftest.py, package.json script or CI file is code the Master would execute.
 ALWAYS_ASK = IRREVERSIBLE_ACTIONS | {A.EXECUTION_CONFIG_CHANGE}
+
+
+class Risk(str, Enum):
+    """How much human oversight a plan needs before it starts."""
+
+    LOW = "low"  # read-only: runs without asking
+    MEDIUM = "medium"  # code changes, checked by tests, review and acceptance criteria
+    HIGH = "high"  # includes an agent whose activation needs approval
+    IRREVERSIBLE = "irreversible"  # deploys, destroys data, pays or contacts outsiders
 
 # Agents whose very activation implies a sensitive action.
 AGENT_SENSITIVITY: dict[str, tuple[SensitiveAction, ...]] = {
@@ -61,6 +72,44 @@ class ConsoleApprover:
         return answer.strip().lower() in {"y", "yes"}
 
 
+class RecordingApprover:
+    """For runs driven by another program (the /sati command): no human at the prompt.
+
+    Actions in ``approved`` were already confirmed by the human. Every other
+    request is denied and recorded, so the run can report it and be resumed
+    after the human answers (``sati resume <id> --approve <action>``).
+    """
+
+    def __init__(self, approved: frozenset[SensitiveAction] = frozenset(),
+                 fallback: Approver | None = None):
+        """``fallback`` (e.g. a console prompt) is asked instead of recording."""
+        self.approved = frozenset(approved)
+        self._fallback = fallback
+        self.pending: list[tuple[str, str]] = []
+
+    def approve(self, agent_id: str, action: SensitiveAction, context: str) -> bool:
+        if action in self.approved:
+            return True
+        if self._fallback is not None:
+            return self._fallback.approve(agent_id, action, context)
+        entry = (agent_id, action.value)
+        if entry not in self.pending:
+            self.pending.append(entry)
+        logger.warning("approval needed: %s for %s", action.value, agent_id)
+        return False
+
+
+def assess_risk(plan: ActivationPlan) -> Risk:
+    actions = {a for agent_id in plan.agent_ids for a in AGENT_SENSITIVITY.get(agent_id, ())}
+    if actions & IRREVERSIBLE_ACTIONS:
+        return Risk.IRREVERSIBLE
+    if actions:
+        return Risk.HIGH
+    if plan.analysis.intent in READ_ONLY_INTENTS:
+        return Risk.LOW
+    return Risk.MEDIUM
+
+
 class ApprovalGate:
     def __init__(self, mode: OperatingMode, approver: Approver, *,
                  always_ask: frozenset[SensitiveAction] = ALWAYS_ASK):
@@ -68,6 +117,11 @@ class ApprovalGate:
         self.mode = mode
         self._approver = approver
         self._always_ask = always_ask
+
+    @property
+    def pending(self) -> tuple[tuple[str, str], ...]:
+        """Requests denied only because no human was present (RecordingApprover)."""
+        return tuple(getattr(self._approver, "pending", ()))
 
     def check(
         self, agent_id: str, actions: tuple[SensitiveAction, ...], context: str

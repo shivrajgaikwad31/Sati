@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
+from sati.intent import Intent
+
 
 class AgentState(str, Enum):
     """Lifecycle states. Every specialised agent starts INACTIVE."""
@@ -99,6 +101,7 @@ class TaskAnalysis:
     selections: tuple[Selection, ...]
     analyzer: str
     notes: tuple[str, ...] = ()
+    intent: Intent = Intent.CHANGE
 
     @property
     def selected_ids(self) -> tuple[str, ...]:
@@ -135,6 +138,15 @@ class FileChange:
 
 
 @dataclass(frozen=True)
+class CriterionResult:
+    """A verifier's verdict on one acceptance criterion."""
+
+    criterion: str
+    met: bool
+    evidence: str = ""
+
+
+@dataclass(frozen=True)
 class ExecutionResult:
     """What an executor returns for one agent task."""
 
@@ -150,6 +162,10 @@ class ExecutionResult:
     from_cache: bool = False
     changes: tuple[FileChange, ...] = ()  # applied by the Master only after approval
     workspace_notes: tuple[str, ...] = ()  # edits that could not be carried over
+    # Structured note for downstream agents: decisions, interfaces, files, open issues.
+    handover: str = ""
+    acceptance_criteria: tuple[str, ...] = ()  # proposed by discovery agents
+    criteria_results: tuple[CriterionResult, ...] = ()  # reported by the verifier
 
     @property
     def total_tokens(self) -> int:
@@ -181,10 +197,17 @@ class OrchestrationReport:
     test_runs: tuple = ()  # sati.testing.TestRun records, in order
     # A build request ran with edit rights but applied no change (round-2 audit finding).
     undelivered: bool = False
+    run_id: str = ""
+    criteria: tuple[str, ...] = ()  # acceptance criteria the run was checked against
+    unmet_criteria: tuple[str, ...] = ()
+    # Sensitive actions denied only because no human was asked: (agent_id, action).
+    pending_approvals: tuple[tuple[str, str], ...] = ()
+    paused: str = ""  # why the run stopped early but can be resumed (e.g. usage limit)
 
     @property
     def succeeded(self) -> bool:
         # The last Master test run must pass too (wf2 live rerun: red tests said SUCCESS).
         tests_green = not self.test_runs or self.test_runs[-1].passed
-        return (not self.undelivered and tests_green
+        return (not self.undelivered and tests_green and not self.unmet_criteria
+                and not self.paused and not self.pending_approvals
                 and all(r.state == AgentState.COMPLETED for r in self.runs))

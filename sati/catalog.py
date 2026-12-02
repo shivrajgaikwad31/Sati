@@ -66,7 +66,8 @@ CATALOG: dict[str, tuple[Phase, ModelTier, tuple[Entry, ...]]] = {
         ("svelte-developer", "svelte sveltekit", None, None),
         ("css-specialist", "css tailwind sass styling", None, None),
         ("state-management-specialist", "redux zustand state-management", None, None),
-        ("web-performance-engineer", "core-web-vitals bundle lighthouse", None, None),
+        ("web-performance-engineer", "core-web-vitals bundle lighthouse rendering re-render "
+                                     "page-load", None, None),
         ("typescript-developer", "typescript ts types javascript js", None, None),
         ("pwa-developer", "pwa service-worker offline-web", None, None),
         ("frontend-i18n-specialist", "i18n translation locale", None, None),
@@ -186,7 +187,10 @@ CATALOG: dict[str, tuple[Phase, ModelTier, tuple[Entry, ...]]] = {
     "docs-and-delivery": (P.RELEASE, T.LIGHT, (
         ("documentation-agent", "documentation docs readme new-app", None, None),
         ("api-docs-writer", "api-docs swagger reference", None, None),
-        ("technical-writer", "tutorial technical-writing technical-documentation", None, None),
+        # "technical-document": round-3 golden suite; not "technical-docs", which would
+        # make it a strong match beside documentation-agent (round-1 duplicate docs).
+        ("technical-writer", "tutorial technical-writing technical-documentation "
+                             "technical-document", None, None),
         ("changelog-writer", "changelog release-notes", None, None),
         ("onboarding-guide-writer", "onboarding-guide contributor setup-guide", None, None),
         ("architecture-decision-recorder", "adr decision-record", P.DESIGN, None),

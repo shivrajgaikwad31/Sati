@@ -18,7 +18,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from sati.models import Complexity, ExecutionResult, Selection, SensitiveAction, TaskAnalysis
+from sati.intent import Intent
+from sati.models import (Complexity, CriterionResult, ExecutionResult, Selection,
+                         SensitiveAction, TaskAnalysis)
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +54,10 @@ def result_from_dict(data: dict[str, Any]) -> ExecutionResult:
         summary=data["summary"], deliverable=data["deliverable"], blocked=data["blocked"],
         sensitive_actions=tuple(SensitiveAction(a) for a in data["sensitive_actions"]),
         additional_expertise=tuple(data["additional_expertise"]), from_cache=True,
+        # Entries written before round 3 lack these fields.
+        handover=data.get("handover", ""),
+        acceptance_criteria=tuple(data.get("acceptance_criteria", ())),
+        criteria_results=tuple(CriterionResult(**r) for r in data.get("criteria_results", ())),
     )
 
 
@@ -59,7 +65,7 @@ def analysis_to_dict(analysis: TaskAnalysis) -> dict[str, Any]:
     return {
         "objective": analysis.objective, "complexity": analysis.complexity.value,
         "technologies": list(analysis.technologies), "analyzer": analysis.analyzer,
-        "notes": list(analysis.notes),
+        "notes": list(analysis.notes), "intent": analysis.intent.value,
         "selections": [[s.agent_id, s.reason] for s in analysis.selections],
     }
 
@@ -70,6 +76,7 @@ def analysis_from_dict(data: dict[str, Any]) -> TaskAnalysis:
         technologies=tuple(data["technologies"]),
         selections=tuple(Selection(a, r) for a, r in data["selections"]),
         analyzer=data["analyzer"], notes=tuple(data["notes"]) + ("served from cache",),
+        intent=Intent(data.get("intent", Intent.CHANGE.value)),
     )
 
 

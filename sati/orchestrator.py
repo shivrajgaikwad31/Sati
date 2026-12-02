@@ -8,30 +8,40 @@ Resource handling per agent, all decided here:
 route model -> build relevant context -> check cache -> check call and spend
 limits -> request a token grant (essential checks may use the reserve, and a
 human may approve an overrun) -> execute -> book actual spend -> validate.
+
+Round-3 additions: failures are classified (a usage limit pauses the run, an
+environment failure is escalated at once), every run is checkpointed and can be
+resumed, the run has an optional deadline, the verifier checks acceptance
+criteria, and a generalist takes over from a specialist that keeps failing.
 """
 
 from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass, field, replace
+import time
+from dataclasses import replace
 from functools import partial
+from typing import Callable
 
+from sati import workspace
 from sati.allocation import PlanEstimate, Prepared, ResourceAllocator
 from sati.analyzer import (AnalysisError, HeuristicAnalyzer, TaskAnalyzer, overlap_group,
                            tokenize)
 from sati.approval import AGENT_SENSITIVITY, ApprovalGate
 from sati.cache import analysis_from_dict, analysis_to_dict, cache_key
 from sati.executors import Executor
+from sati.failures import SAME_TIER_CLASSES, FailureClass, classify_failure
+from sati.intent import READ_ONLY_INTENTS, Intent
+from sati.journal import new_run_id
 from sati.lifecycle import TERMINAL_STATES, transition
 from sati.models import (
-    Phase,
     ActivationPlan,
     AgentRun,
-    AgentSpec,
     AgentState,
     ExecutionResult,
     OrchestrationReport,
+    Phase,
     Selection,
     SensitiveAction,
     Stage,
@@ -39,11 +49,12 @@ from sati.models import (
 from sati.planner import build_plan
 from sati.policy import is_essential
 from sati.registry import AgentRegistry
+from sati.reporting import report_status, report_summary  # noqa: F401 (re-export)
 from sati.resources import ResourceManager
 from sati.routing import RoutingError
 from sati.services import PlatformServices
+from sati.session import RunSession, decode_session, encode_session
 from sati.testing import TestRun, run_tests
-from sati import workspace
 
 logger = logging.getLogger(__name__)
 S = AgentState
@@ -51,42 +62,25 @@ S = AgentState
 DEFAULT_MAX_ATTEMPTS = 2
 DEFAULT_MAX_ADDED_AGENTS = 8
 # wf2 live rerun 2: the single round misdiagnosed a failure and the run ended red. A
-# second round runs only while tests are still failing.
+# second round runs only while tests (or acceptance criteria) are still failing.
 DEFAULT_REMEDIATION_ROUNDS = 2
 REMEDIATION_AGENT = "build-error-resolver"  # existing agent that fixes failing builds/tests
-# unittest "unexpected success(es)" and pytest strict "XPASS".
-UNEXPECTED_SUCCESS = re.compile(r"unexpected success|xpass", re.IGNORECASE)
-LOCKED_FILE = re.compile(r"WinError 32|being used by another process|database is locked",
-                         re.IGNORECASE)
-
-
-@dataclass
-class _Session:
-    """Mutable bookkeeping for one request, private to the orchestrator."""
-
-    request: str
-    plan: ActivationPlan
-    tokens: frozenset[str] = frozenset()
-    runs: dict[str, AgentRun] = field(default_factory=dict)
-    events: list[str] = field(default_factory=list)
-    pending: list[Stage] = field(default_factory=list)
-    executed: list[Stage] = field(default_factory=list)
-    added: list[Selection] = field(default_factory=list)
-    prepared: dict[str, Prepared] = field(default_factory=dict)
-    completed: list[tuple[AgentSpec, ExecutionResult]] = field(default_factory=list)
-    last_errors: dict[str, str] = field(default_factory=dict)
-    escalations: list[str] = field(default_factory=list)
-    notes: list[tuple[str, str]] = field(default_factory=list)  # Master findings for agents
-    files_changed: list[str] = field(default_factory=list)
-    test_runs: list[TestRun] = field(default_factory=list)
-    tested_changes: int = 0
-    remediation_rounds: int = 0
-    awaiting_retest: bool = False
-    conflict_retries: dict[str, int] = field(default_factory=dict)  # not model failures
-    read_only: set[str] = field(default_factory=set)  # added agents that may not edit
-    undelivered: bool = False
-    input_tokens: int = 0
-    output_tokens: int = 0
+CRITERIA_VERIFIER = "code-review-agent"  # checks the acceptance criteria at the end
+MAX_CRITERIA = 8
+CRITERION_CHARS = 300
+# A specialist that keeps failing hands over to its domain's generalist once.
+GENERALIST_FALLBACK = {"frontend": "frontend-developer", "backend": "backend-developer",
+                       "mobile": "mobile-app-developer"}
+# "added tests", "wrote unit tests", "created a test file" in an agent's summary. Past
+# tense only: a summary that repeats the request ("Add a unit test") claims nothing.
+TEST_CLAIM = re.compile(r"\b(?:added|wrote|written|created)\b[^.]{0,40}?\btests?\b",
+                        re.IGNORECASE)
+EDIT_PHASES = frozenset({Phase.BUILD, Phase.VERIFY, Phase.RELEASE})
+# Stops caused by a run's own limits; a resumed run (fresh budget, clock and call
+# count) runs those agents again.
+DEADLINE_STOP = "run deadline reached"
+RESUMABLE_STOPS = (DEADLINE_STOP, "token budget exhausted", "model call limit reached",
+                   "token budget kept for essential checks")
 
 
 class MasterOrchestrator:
@@ -103,6 +97,8 @@ class MasterOrchestrator:
         max_added_agents: int = DEFAULT_MAX_ADDED_AGENTS,
         max_remediation_rounds: int = DEFAULT_REMEDIATION_ROUNDS,
         services: PlatformServices | None = None,
+        max_run_seconds: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ):
         self.registry = registry
         self._analyzer = analyzer
@@ -118,6 +114,8 @@ class MasterOrchestrator:
         self._max_added = max_added_agents
         self._max_remediation = max_remediation_rounds
         self._matcher = HeuristicAnalyzer(registry)
+        self._max_run_seconds = max_run_seconds
+        self._clock = clock
 
     # ----------------------------------------------------------- planning
     def plan(self, request: str) -> ActivationPlan:
@@ -141,7 +139,7 @@ class MasterOrchestrator:
 
     def _analysis_key(self, request: str) -> str | None:
         # The heuristic analyzer is free and deterministic: caching it saves nothing.
-        if self.services.cache is None or self._analyzer.name == "heuristic":
+        if self.services.cache is None or self._analyzer.name in ("heuristic", "master"):
             return None
         return cache_key(kind="analysis", analyzer=self._analyzer.name,
                          request=" ".join(request.lower().split()),
@@ -161,29 +159,116 @@ class MasterOrchestrator:
     def run(self, request: str) -> OrchestrationReport:
         return self.execute(request, self.plan(request))
 
-    def execute(self, request: str, plan: ActivationPlan) -> OrchestrationReport:
-        session = _Session(request=request, plan=plan, tokens=tokenize(request),
-                           pending=list(plan.stages))
+    def execute(self, request: str, plan: ActivationPlan,
+                run_id: str | None = None) -> OrchestrationReport:
+        session = RunSession(request=request, plan=plan, run_id=run_id or new_run_id(),
+                             tokens=tokenize(request), pending=list(plan.stages))
+        if plan.analysis.intent in READ_ONLY_INTENTS:
+            # Round-3: a question or diagnosis must not change the project.
+            session.read_only = set(plan.agent_ids)
         self.services.context.begin_run()  # agents see decisions recorded up to now
         for agent_id in plan.agent_ids:
             self._set(session, AgentRun(agent_id), S.SELECTED, "selected by Master Agent")
-        while session.pending:
+        return self._drive(session)
+
+    def resume(self, run_id: str,
+               approved: frozenset[SensitiveAction] = frozenset()) -> OrchestrationReport:
+        """Continue a checkpointed run: unfinished agents run again, finished ones stay.
+
+        Agents stopped only because a human was not there to approve are re-run when
+        the action is now in ``approved``. Completed work and applied files are kept.
+        """
+        journal = self.services.journal
+        if journal is None:
+            raise ValueError("resuming needs a state directory (--state-dir)")
+        session = decode_session(journal.load_checkpoint(run_id), self.registry)
+        session.tokens = tokenize(session.request)
+        session.paused = ""
+        reset = [agent_id for agent_id, run in session.runs.items()
+                 if self._needs_rerun(run, approved)]
+        for agent_id in reset:
+            # A fresh run gets fresh retry bookkeeping (review: a stale last error made
+            # the first resumed failure count as a "repeated identical failure").
+            session.last_errors.pop(agent_id, None)
+            session.same_tier_retries.pop(agent_id, None)
+            session.fallbacks_used.discard(agent_id)
+            self._set(session, AgentRun(agent_id), S.SELECTED, "resumed by the Master")
+        self._reschedule(session, reset)
+        session.events.append(f"[RESUMED] {len(reset)} agent(s) to run"
+                              + (f"; approved: {', '.join(sorted(a.value for a in approved))}"
+                                 if approved else ""))
+        self.services.context.begin_run()
+        return self._drive(session)
+
+    @staticmethod
+    def _needs_rerun(run: AgentRun, approved: frozenset[SensitiveAction]) -> bool:
+        if run.state == S.COMPLETED:
+            return False
+        if run.state != S.STOPPED:
+            return True  # interrupted, paused or failed mid-run
+        error = run.error or ""
+        if any(reason in error for reason in RESUMABLE_STOPS):
+            return True  # stopped by this run's limits, not by the agent's own work
+        if "denied" not in error:
+            return False
+        return any(a.value in error for a in approved) or (
+            SensitiveAction.BUDGET_OVERRUN in approved and "overrun denied" in error)
+
+    def _reschedule(self, session: RunSession, reset: list[str]) -> None:
+        """Pending stages keep only agents that still have to run; others are added."""
+        keep = set(reset)
+        pending = [Stage(st.phase, tuple(a for a in st.agent_ids if a in keep))
+                   for st in session.pending]
+        scheduled = {a for st in pending for a in st.agent_ids}
+        for agent_id in reset:
+            if agent_id in scheduled:
+                continue
+            phase = self.registry.get(agent_id).phase
+            idx = next((i for i, st in enumerate(pending) if st.phase == phase), None)
+            if idx is None:
+                pending.append(Stage(phase, (agent_id,)))
+            else:
+                pending[idx] = Stage(phase, pending[idx].agent_ids + (agent_id,))
+        session.pending = sorted((st for st in pending if st.agent_ids), key=lambda s: s.phase)
+
+    def _drive(self, session: RunSession) -> OrchestrationReport:
+        started = self._clock()
+        while session.pending and not session.paused:
             stage = session.pending.pop(0)
             if self.resources.exhausted:
                 self._stop_remaining(session, stage, "token budget exhausted")
                 break
+            if (self._max_run_seconds is not None
+                    and self._clock() - started > self._max_run_seconds):
+                self._stop_remaining(session, stage, DEADLINE_STOP)
+                break
+            session.current = stage
             self._run_stage(session, stage)
+            session.current = None
             session.executed.append(stage)
+            if session.paused:
+                break
             self._reassess(session, stage)
             self._maybe_run_tests(session)
-        self._check_delivery(session)
+            self._checkpoint(session)
+        if not session.paused:
+            self._check_delivery(session)
         self.services.monitor.peak_concurrency = self.services.controller.peak_concurrency
-        return self._report(session)
+        report = self._report(session)
+        self._checkpoint(session)
+        self._record(report)
+        return report
 
-    def _plans_code_changes(self, session: _Session) -> bool:
+    def _plans_code_changes(self, session: RunSession) -> bool:
+        if session.plan.analysis.intent in READ_ONLY_INTENTS:
+            return False
         return any(s.phase == Phase.BUILD for s in session.plan.stages)
 
-    def _check_delivery(self, session: _Session) -> None:
+    def _edits_possible(self) -> bool:
+        return (bool(getattr(self._executor, "edits_enabled", False))
+                and self.services.project_root is not None)
+
+    def _check_delivery(self, session: RunSession) -> None:
         """Round-2 findings: say so when a build applied nothing or tests went unrun."""
         if (getattr(self._executor, "edits_enabled", False) and not session.files_changed
                 and self._plans_code_changes(session)):
@@ -197,13 +282,15 @@ class MasterOrchestrator:
                                "test files changed but no test command is configured, so "
                                "they were not run: " + ", ".join(tests))
 
-    def _run_stage(self, session: _Session, stage: Stage) -> None:
+    def _run_stage(self, session: RunSession, stage: Stage) -> None:
         queued = [a for a in stage.agent_ids if self._admit(session, a)]
         while queued:
             results = self._dispatch(session, queued)
             for agent_id, (outcome, seconds) in results.items():
                 self._settle(session, agent_id, outcome, seconds)
             queued = [a for a in results if self._should_retry(session, a)]
+            if session.paused:
+                queued = []  # no more calls into an exhausted plan; resume re-runs them
             if queued:  # one backoff per retry round, not one per failed agent
                 attempts = max(session.runs[a].attempts for a in queued)
                 delay = self.services.controller.backoff(attempts)
@@ -211,31 +298,64 @@ class MasterOrchestrator:
                     self._set(session, session.runs[agent_id], S.QUEUED,
                               f"retrying failed task after {delay:.1f}s backoff")
 
-    def _should_retry(self, session: _Session, agent_id: str) -> bool:
+    def _should_retry(self, session: RunSession, agent_id: str) -> bool:
         run = session.runs[agent_id]
         if run.state != S.FAILED:
             return False
+        failure = classify_failure(run.error)
+        if failure == FailureClass.LIMIT:
+            # Retrying cannot help until the plan's limit resets: pause, keep state.
+            if not session.paused:
+                session.paused = f"Claude usage limit reached ({agent_id}): {run.error}"
+                session.events.append(f"[PAUSED] {session.paused}; continue later with "
+                                      f"'sati resume {session.run_id}'")
+            return False
+        if failure == FailureClass.ENVIRONMENT:
+            self._escalate(session, agent_id, f"cannot run on this machine: {run.error}")
+            self._set(session, run, S.STOPPED, "environment failure; a retry cannot help",
+                      error=run.error)
+            return False
         if self.resources.exhausted:
             self._stop_failed(session, run, "token budget exhausted; no retry")
-        elif session.last_errors.get(agent_id) == run.error:
+        elif failure not in SAME_TIER_CLASSES and session.last_errors.get(agent_id) == run.error:
             self._escalate(session, agent_id, f"repeated identical failure: {run.error}")
             self._set(session, run, S.STOPPED, "repeated failure; escalated to Master Agent",
                       error=run.error)
+            self._fall_back(session, agent_id)
         elif run.attempts < self._max_attempts:
             session.last_errors[agent_id] = run.error or ""
             self.services.monitor.record_retry(agent_id)
+            if failure == FailureClass.TRANSIENT:  # not the model's fault: same tier
+                session.same_tier_retries[agent_id] = (
+                    session.same_tier_retries.get(agent_id, 0) + 1)
             return True
         else:
             self._stop_failed(session, run, "out of retries")
+            self._fall_back(session, agent_id)
         return False
 
-    def _stop_failed(self, session: _Session, run: AgentRun, reason: str) -> None:
+    def _stop_failed(self, session: RunSession, run: AgentRun, reason: str) -> None:
         if is_essential(self.registry.get(run.agent_id)):
             self._escalate(session, run.agent_id,
                            f"essential check not completed ({reason}): {run.error}")
         self._set(session, run, S.STOPPED, reason, error=run.error)  # keep the evidence
 
-    def _admit(self, session: _Session, agent_id: str) -> bool:
+    def _fall_back(self, session: RunSession, agent_id: str) -> None:
+        """Give a failed specialist's task to its domain generalist, once."""
+        generalist = GENERALIST_FALLBACK.get(self.registry.get(agent_id).domain)
+        if (generalist is None or generalist == agent_id or generalist in session.runs
+                or agent_id in session.fallbacks_used or len(session.added) >= self._max_added):
+            return
+        session.fallbacks_used.add(agent_id)
+        session.added.append(Selection(generalist, f"takes over from {agent_id} after "
+                                                   "repeated failure"))
+        if agent_id in session.read_only:
+            session.read_only.add(generalist)
+        self._set(session, AgentRun(generalist), S.SELECTED,
+                  f"fallback for {agent_id} after repeated failure")
+        session.pending.insert(0, Stage(self.registry.get(generalist).phase, (generalist,)))
+
+    def _admit(self, session: RunSession, agent_id: str) -> bool:
         """Pre-activation gate: some agents need approval before they run."""
         run = session.runs[agent_id]
         actions = AGENT_SENSITIVITY.get(agent_id, ())
@@ -247,7 +367,8 @@ class MasterOrchestrator:
         self._set(session, run, S.QUEUED, why or "dependencies satisfied")
         return True
 
-    def _dispatch(self, session: _Session, agent_ids: list[str]) -> dict[str, tuple[object, float]]:
+    def _dispatch(self, session: RunSession, agent_ids: list[str]
+                  ) -> dict[str, tuple[object, float]]:
         """Allocate resources, then run queued agents. State changes stay on this thread."""
         outcomes: dict[str, tuple[object, float]] = {}
         jobs = {}
@@ -271,7 +392,15 @@ class MasterOrchestrator:
             outcomes.update({a: (exc, 0.0) for a in jobs})
         return outcomes
 
-    def _allocate(self, session: _Session, agent_id: str, calls_in_batch: int = 0
+    def _criteria_for(self, session: RunSession, agent_id: str) -> tuple[str, ...]:
+        """Acceptance criteria for the verifier: the analyst's, or the request itself."""
+        if agent_id != CRITERIA_VERIFIER or session.plan.analysis.intent != Intent.CHANGE:
+            return ()
+        if session.criteria:
+            return tuple(session.criteria)
+        return (f"The change fulfils the request: {session.request}"[:CRITERION_CHARS],)
+
+    def _allocate(self, session: RunSession, agent_id: str, calls_in_batch: int = 0
                   ) -> Prepared | None:
         """Route, build context, check cache and limits, then reserve tokens."""
         run = session.runs[agent_id]
@@ -280,12 +409,13 @@ class MasterOrchestrator:
         try:
             prepared = self._allocator.prepare(spec, session.request, session.plan.analysis,
                                                session.tokens, session.completed,
-                                               # an edit conflict is not a model failure, so
-                                               # its retry keeps the same model tier
+                                               # conflicts and timeouts are not model
+                                               # failures, so their retry keeps the tier
                                                attempt=run.attempts + 1
-                                               - session.conflict_retries.get(agent_id, 0),
+                                               - session.same_tier_retries.get(agent_id, 0),
                                                notes=tuple(session.notes),
-                                               read_only=agent_id in session.read_only)
+                                               read_only=agent_id in session.read_only,
+                                               criteria=self._criteria_for(session, agent_id))
         except RoutingError as exc:
             return self._refuse(session, agent_id, f"no suitable model: {exc}", essential)
         if prepared.cached is not None:
@@ -321,20 +451,23 @@ class MasterOrchestrator:
                                     ("approved: " if allowed else "denied: ") + context)
         return allowed
 
-    def _refuse(self, session: _Session, agent_id: str, reason: str, essential: bool) -> None:
+    def _refuse(self, session: RunSession, agent_id: str, reason: str, essential: bool) -> None:
         if essential:
             self._escalate(session, agent_id, f"essential check not run: {reason}")
         self.services.monitor.audit("refused", agent_id, reason)
         self._set(session, session.runs[agent_id], S.STOPPED, reason, error=reason)
         return None
 
-    def _escalate(self, session: _Session, agent_id: str, message: str) -> None:
+    def _escalate(self, session: RunSession, agent_id: str, message: str) -> None:
         entry = f"{agent_id}: {message}"
+        if entry in session.escalations:
+            return  # e.g. the delivery check repeated after a resume
         session.escalations.append(entry)
         session.events.append(f"[ESCALATION] {entry}")
         self.services.monitor.audit("escalation", agent_id, message)
 
-    def _settle(self, session: _Session, agent_id: str, outcome: object, seconds: float) -> None:
+    def _settle(self, session: RunSession, agent_id: str, outcome: object,
+                seconds: float) -> None:
         run = session.runs[agent_id]
         prepared = session.prepared[agent_id]
         tokens_in, tokens_out = self._allocator.settle(prepared, outcome, seconds)
@@ -342,27 +475,87 @@ class MasterOrchestrator:
         session.output_tokens += tokens_out
         if isinstance(outcome, Exception):
             self._set(session, run, S.FAILED, f"error: {outcome}", error=str(outcome))
+            self._checkpoint(session)
             return
         assert isinstance(outcome, ExecutionResult)
         run = self._set(session, run, S.REVIEW, "validating output", result=outcome)
         problem = self._validate(outcome)
         if problem:
             self._set(session, run, S.FAILED, problem, error=problem)
+            self._checkpoint(session)
             return
         allowed, why = self._approval.check(agent_id, outcome.sensitive_actions, outcome.summary)
         if not allowed:
             self._set(session, run, S.STOPPED, why, error=why)
+            self._checkpoint(session)
             return
         if outcome.changes and not self._apply_changes(session, agent_id, outcome):
+            self._checkpoint(session)
             return
         self._set(session, run, S.COMPLETED, why or "output accepted")
         spec = self.registry.get(agent_id)
         session.completed.append((spec, outcome))
         self._allocator.store(prepared, outcome)
         self.services.context.remember(spec, outcome)
+        self._check_claims(session, agent_id, outcome)
+        if spec.phase == Phase.DISCOVERY:
+            self._collect_criteria(session, outcome)
+        if agent_id == CRITERIA_VERIFIER and prepared.task.criteria:
+            self._verify_criteria(session, outcome)
+        self._checkpoint(session)
+
+    # ------------------------------------------------ verification (round 3)
+    def _check_claims(self, session: RunSession, agent_id: str,
+                      outcome: ExecutionResult) -> None:
+        """An agent that could edit must not claim tests it did not write."""
+        spec = self.registry.get(agent_id)
+        could_edit = (self._edits_possible() and spec.phase in EDIT_PHASES
+                      and agent_id not in session.read_only)
+        if not could_edit or not TEST_CLAIM.search(outcome.summary):
+            return
+        if not any(workspace.is_test_file(c.path) for c in outcome.changes):
+            self._escalate(session, agent_id, "summary says tests were added, but no test "
+                                              "file was changed; check its claims")
+
+    def _collect_criteria(self, session: RunSession, outcome: ExecutionResult) -> None:
+        for criterion in outcome.acceptance_criteria:
+            text = " ".join(criterion.split())[:CRITERION_CHARS]
+            if text and text not in session.criteria and len(session.criteria) < MAX_CRITERIA:
+                session.criteria.append(text)
+
+    def _verify_criteria(self, session: RunSession, outcome: ExecutionResult) -> None:
+        results = outcome.criteria_results
+        if not results:
+            if session.criteria:  # agent-written criteria deserve an explicit verdict
+                self._escalate(session, CRITERIA_VERIFIER,
+                               "did not report on the acceptance criteria")
+            return
+        unmet = [r.criterion for r in results if not r.met]
+        session.unmet_criteria = unmet
+        verdict = "all met" if not unmet else f"{len(unmet)} unmet"
+        session.events.append(f"[CRITERIA] {len(results)} checked: {verdict}")
+        if unmet:
+            self._remediate_criteria(session, unmet)
+
+    def _remediate_criteria(self, session: RunSession, unmet: list[str]) -> None:
+        listed = "; ".join(unmet)
+        if not self._edits_possible() or session.remediation_rounds >= self._max_remediation:
+            self._escalate(session, "master-orchestrator",
+                           f"acceptance criteria not met: {listed}")
+            return
+        if not self._start_resolver(session, "unmet acceptance criteria", (
+                "Master Orchestrator acceptance check",
+                "Acceptance criteria not met:\n" + "\n".join(f"- {c}" for c in unmet)
+                + "\nChange the code so each criterion holds; keep the existing tests "
+                  "passing.")):
+            return
+        self._set(session, AgentRun(CRITERIA_VERIFIER), S.SELECTED,
+                  "re-checks the acceptance criteria after the fix")
+        session.pending.insert(1, Stage(self.registry.get(CRITERIA_VERIFIER).phase,
+                                        (CRITERIA_VERIFIER,)))
 
     # ------------------------------------------------- applying agent edits
-    def _apply_changes(self, session: _Session, agent_id: str,
+    def _apply_changes(self, session: RunSession, agent_id: str,
                        outcome: ExecutionResult) -> bool:
         """Apply an approved agent's workspace changes. False if the run ended."""
         run = session.runs[agent_id]
@@ -399,7 +592,7 @@ class MasterOrchestrator:
         if clashes:
             # Another agent changed these files meanwhile; retry on a fresh copy.
             reason = "edit conflict on " + ", ".join(clashes)
-            session.conflict_retries[agent_id] = session.conflict_retries.get(agent_id, 0) + 1
+            session.same_tier_retries[agent_id] = session.same_tier_retries.get(agent_id, 0) + 1
             self._set(session, run, S.FAILED, reason, error=reason)
             return False
         session.files_changed.extend(applied)
@@ -409,7 +602,7 @@ class MasterOrchestrator:
         return True
 
     # ----------------------------------------------------- Master test runs
-    def _maybe_run_tests(self, session: _Session) -> None:
+    def _maybe_run_tests(self, session: RunSession) -> None:
         """After the last build/verify stage, run the project's tests and act on them."""
         svc = self.services
         if not svc.test_command or svc.project_root is None or not session.files_changed:
@@ -425,49 +618,58 @@ class MasterOrchestrator:
         verdict = "passed" if result.passed else f"FAILED (exit {result.exit_code})"
         session.events.append(f"[TESTS] {result.command}: {verdict} in {result.seconds}s")
         svc.monitor.audit("test_run", "master-orchestrator", f"{result.command}: {verdict}")
-        if not result.passed:
+        if result.passed:
+            svc.context.remember_fact("test command", result.command)  # verified: it ran
+        else:
             self._remediate(session, result)
 
-    def _remediate(self, session: _Session, result: TestRun) -> None:
+    def _remediate(self, session: RunSession, result: TestRun) -> None:
         if session.remediation_rounds >= self._max_remediation:
             self._escalate(session, "master-orchestrator",
                            f"tests still failing after {session.remediation_rounds} "
                            f"remediation round(s): {result.command}")
+            proposed = self.services.lessons.propose(result.output_tail)
+            if proposed:
+                session.events.append("[LESSONS] candidates for review: " + ", ".join(proposed))
             return
         if not result.launched:
             # A missing or broken test command is not a code bug an agent can fix.
             self._escalate(session, "master-orchestrator",
                            f"test command could not run: {result.output_tail}")
             return
+        detail = f"FAILED: {result.command}\n{result.output_tail}"
+        # Curated lessons, e.g. a stale xfail marker or a file left open on Windows.
+        for lesson in self.services.lessons.matching(result.output_tail):
+            detail += "\n" + lesson.advice
+        if not self._start_resolver(session, "failing tests",
+                                    ("Master Orchestrator test run", detail)):
+            return
+        verifier = session.runs.get(CRITERIA_VERIFIER)
+        if session.criteria and verifier is not None and verifier.state == S.COMPLETED:
+            # The fix changes code the criteria were checked against: check them again.
+            self._set(session, AgentRun(CRITERIA_VERIFIER), S.SELECTED,
+                      "re-checks the acceptance criteria after the test fix")
+            session.pending.insert(1, Stage(self.registry.get(CRITERIA_VERIFIER).phase,
+                                            (CRITERIA_VERIFIER,)))
+
+    def _start_resolver(self, session: RunSession, why: str, note: tuple[str, str]) -> bool:
+        """Schedule one remediation round with ``note`` as guidance. False if not possible."""
         previous = session.runs.get(REMEDIATION_AGENT)
         if previous is not None and previous.state not in TERMINAL_STATES:
             self._escalate(session, "master-orchestrator",
-                           f"tests failing while {REMEDIATION_AGENT} is still scheduled: "
-                           f"{result.command}")
-            return
+                           f"{why} while {REMEDIATION_AGENT} is still scheduled")
+            return False
         session.remediation_rounds += 1
         session.awaiting_retest = True
-        detail = f"FAILED: {result.command}\n{result.output_tail}"
-        if UNEXPECTED_SUCCESS.search(result.output_tail):
-            # wf2 live rerun: a known-defect test passed once another agent fixed the
-            # defect; the fix is to update the test, not to break the code again.
-            detail += ("\nAn unexpected success means a known defect is now fixed: "
-                       "remove its expected-failure marker (unittest expectedFailure, "
-                       "pytest xfail) instead of changing the code.")
-        if LOCKED_FILE.search(result.output_tail):
-            # wf2 live rerun 2: the resolver treated an open SQLite connection as a
-            # broken temp directory.
-            detail += ("\nA file is still open when it is deleted (Windows locks open "
-                       "files): find the connection or handle that is still open and close "
-                       "it, e.g. with a context manager or in teardown.")
-        session.notes.append(("Master Orchestrator test run", detail))
+        session.notes.append(note)
         # A planned or earlier run of the resolver gets a fresh run for this round.
         self._set(session, AgentRun(REMEDIATION_AGENT), S.SELECTED,
-                  "activated by the Master to fix failing tests")
+                  f"activated by the Master to fix {why}")
         if previous is None:
-            session.added.append(Selection(REMEDIATION_AGENT, "failing tests"))
+            session.added.append(Selection(REMEDIATION_AGENT, why))
         session.pending.insert(0, Stage(self.registry.get(REMEDIATION_AGENT).phase,
                                         (REMEDIATION_AGENT,)))
+        return True
 
     @staticmethod
     def _validate(result: ExecutionResult) -> str | None:
@@ -478,7 +680,7 @@ class MasterOrchestrator:
         return None
 
     # -------------------------------------------------------- reassessment
-    def _reassess(self, session: _Session, stage: Stage) -> None:
+    def _reassess(self, session: RunSession, stage: Stage) -> None:
         """Activate extra specialists that finished agents asked for."""
         new_ids: list[str] = []
         for agent_id in stage.agent_ids:
@@ -511,7 +713,8 @@ class MasterOrchestrator:
             self._set(session, AgentRun(agent_id), S.SELECTED, note)
         self._schedule(session, stage, new_ids)
 
-    def _overlapping(self, session: _Session, agent_id: str, new_ids: list[str]) -> str | None:
+    def _overlapping(self, session: RunSession, agent_id: str,
+                     new_ids: list[str]) -> str | None:
         """An agent already in the run that writes the same artefact as ``agent_id``."""
         group = overlap_group(self.registry, agent_id)
         if group is None:
@@ -519,7 +722,7 @@ class MasterOrchestrator:
         return next((a for a in [*session.runs, *new_ids]
                      if overlap_group(self.registry, a) == group), None)
 
-    def _schedule(self, session: _Session, current: Stage, new_ids: list[str]) -> None:
+    def _schedule(self, session: RunSession, current: Stage, new_ids: list[str]) -> None:
         urgent: list[str] = []
         for agent_id in new_ids:
             phase = self.registry.get(agent_id).phase
@@ -536,14 +739,21 @@ class MasterOrchestrator:
             session.pending.insert(0, Stage(current.phase, tuple(urgent)))
 
     # ------------------------------------------------------------ helpers
-    def _set(self, session: _Session, run: AgentRun, state: AgentState, note: str,
+    def _set(self, session: RunSession, run: AgentRun, state: AgentState, note: str,
              **kwargs: object) -> AgentRun:
         new_run = transition(run, state, **kwargs)
         session.runs[run.agent_id] = new_run
-        session.events.append(f"[{state.value}] {run.agent_id}: {note}")
+        event = f"[{state.value}] {run.agent_id}: {note}"
+        session.events.append(event)
+        if self.services.journal is not None:
+            self.services.journal.event(session.run_id, event)
         return new_run
 
-    def _stop_remaining(self, session: _Session, stage: Stage, reason: str) -> None:
+    def _checkpoint(self, session: RunSession) -> None:
+        if self.services.journal is not None:
+            self.services.journal.checkpoint(session.run_id, encode_session(session))
+
+    def _stop_remaining(self, session: RunSession, stage: Stage, reason: str) -> None:
         for s in [stage, *session.pending]:
             for agent_id in s.agent_ids:
                 run = session.runs[agent_id]
@@ -554,7 +764,7 @@ class MasterOrchestrator:
         session.executed.extend([stage, *session.pending])  # keep them visible in the report
         session.pending.clear()
 
-    def _report(self, session: _Session) -> OrchestrationReport:
+    def _report(self, session: RunSession) -> OrchestrationReport:
         analysis = session.plan.analysis
         final_analysis = replace(analysis, selections=analysis.selections + tuple(session.added))
         plan = ActivationPlan(final_analysis, tuple(session.executed),
@@ -570,4 +780,14 @@ class MasterOrchestrator:
             files_changed=tuple(dict.fromkeys(session.files_changed)),
             test_runs=tuple(session.test_runs),
             undelivered=session.undelivered,
+            run_id=session.run_id,
+            criteria=tuple(session.criteria),
+            unmet_criteria=tuple(session.unmet_criteria),
+            pending_approvals=self._approval.pending,
+            paused=session.paused,
         )
+
+    def _record(self, report: OrchestrationReport) -> None:
+        """Write the run's outcome for ``sati history`` (needs a state directory)."""
+        if self.services.journal is not None:
+            self.services.journal.report(report.run_id, report_summary(report))
