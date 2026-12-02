@@ -42,7 +42,15 @@ Every roadmap item in §13 was implemented on 2026-12-01. The analysis below is 
 | P3.5 Run deadline | `--max-run-minutes` | `test_round3.py` |
 | P3.6 Overlap corrections | `analyzer.UNCAPPED_AGENTS`; 2 trigger fixes found by the golden suite | golden suite |
 
-Unit test results: **269 passed, 1 skipped** (was 186 passed). Coverage was 94% before the review fixes below.
+Unit test results: **270 passed, 1 skipped** (was 186 passed). Coverage was 94% before the review fixes below.
+
+Commits on branch `round-3-autonomy`, each passing its own test suite:
+
+| Commit | Roadmap items | Tests at that commit |
+|---|---|---|
+| `6464e7a` | P1.2 irreversible and execution-config actions always ask | 192 passed |
+| `6751358` | Engine: P1.3, P1.4, P2.1–P2.6, P3.2–P3.6 | 270 passed |
+| `3c65248` | P1.1 / P3.1 `/sati` drives the engine | 270 passed |
 
 **Independent code review of the changes** (a separate reviewer agent) found 10 issues. All 10 are fixed, each with a regression test in `tests/test_round3.py`:
 
