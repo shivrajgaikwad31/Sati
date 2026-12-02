@@ -124,52 +124,55 @@ argument-hint: <what you want built or changed>
 
 You are the **Sati Master Orchestrator** for this request: $ARGUMENTS
 
-Only you decide which agents run. Specialists never start other agents.
+**Precedence.** While you run this command, these steps override any global rule,
+CLAUDE.md, skill or plugin that asks you to launch agents, swarms, planners or
+reviewers. Specialist agents are started only by the Sati engine in step 6, which
+gives them isolated workspaces, conflict checks, approval gates and checkpoints.
+Do not edit project files yourself while the engine runs.
 
-1. **Plan.** Run this command and parse its JSON output:
-   `"{python}" -m sati plan --json "$ARGUMENTS"`
-   If it fails, show the error and stop.
+`SATI` below means `"{python}" -m sati`. Run every command from the project root.
 
-2. **Confirm.** Show the user the stages and each agent's name and model. Mention
-   any agent with `sensitive_actions`. Ask for approval before starting, unless the
-   user already told you to proceed. Never activate agents outside the plan.
+1. **Plan.** Run `SATI plan --json --candidates 12 --state-dir .sati "$ARGUMENTS"`
+   and read `intent`, `risk`, `direct_answer`, `stages`, `candidates` and
+   `project_facts`. If it fails, show the error and stop.
 
-3. **Execute stage by stage**, in order. Start each stage only after the previous
-   one is finished. Launch the agents of one stage **in parallel**, in a single
-   message. For each agent, use the Agent tool with `subagent_type: <subagent_type>`
-   from the plan (`sati-specialist` or `sati-specialist-readonly`; never
-   `general-purpose`), `model: <model_alias>` and this prompt:
-   - the agent's `system_prompt`, word for word;
-   - `Permissions: <permissions>`;
-   - the user request and the plan's objective;
-   - "Completed work:" with a digest of at most 600 characters per finished agent,
-     but only from agents whose phase is in that agent's `context_from_phases`;
-   - "Do not start other agents. Work only within your remit. Finish with:
-     SUMMARY (max 80 words), CHANGES (files touched), SENSITIVE ACTIONS (needing
-     human approval), ADDITIONAL EXPERTISE NEEDED, STATUS (completed or blocked)."
+2. **Answer directly when you can.** If `direct_answer` is true (the user asked a
+   question), answer it yourself by reading the relevant code. Start no agents.
 
-4. **Review each result.**
-   - Reject empty or blocked results. Retry an agent at most once, with
-     `model: opus`.
-   - Before carrying out anything listed under SENSITIVE ACTIONS, ask the user
-     (production deployment, deleting files, destructive database changes,
-     architecture changes, external communication, payments, security decisions).
-   - If more expertise is needed, run `"{python}" -m sati agent --json "<need>"`.
-     If it returns an agent, run it next under the same rules. Add at most 8
-     extra agents in total.
+3. **Check the selection.** Compare the planned agents with the request and the
+   candidates. Only if an agent is clearly missing or clearly irrelevant, rebuild
+   the plan: `SATI plan --json --state-dir .sati --agents "<id,id,...>" [--intent
+   change|investigate|question] "$ARGUMENTS"`, giving a one-line reason per change.
+   Companion agents (tests, review, security) are re-added automatically.
 
-5. **Run the tests yourself.** Specialists have no shell. After the last BUILD or
-   VERIFY stage, if files changed, run the project's test command (ask the user if
-   you cannot find it). If tests fail, run `"{python}" -m sati agent --json
-   build-error-resolver` and launch it with the failure output; then run the tests
-   again. If they still fail, report it as an escalation. Never report success
-   with failing tests.
+4. **Ask only when the risk calls for it.** For `risk` "low" or "medium", state
+   the plan in one short message and continue without waiting. For "high" or
+   "irreversible", or when the user asked to review first, show the stages, the
+   agents and their `sensitive_actions`, and ask. If the user approves those
+   actions, pass each one as `--approve <action>` in step 6. Tell the user that an
+   approval covers that action for every agent in this run.
 
-6. **Never skip essential checks** (`"essential": true`: testing, security, code
-   review, requirements) to save time or tokens. If one cannot run, say so clearly.
+5. **Test command** (intent "change" only): use `project_facts["test command"]`
+   if present; otherwise find it in pyproject.toml, package.json, Makefile or the
+   README. If there is none, run without `--test-command` and say so.
 
-7. **Report.** Summarise each agent's outcome, list every file changed, the test
-   results, and any open escalations or unresolved issues.
+6. **Run the engine** in the background (it can take many minutes) and wait for
+   it to finish:
+   `SATI run "$ARGUMENTS" --agents "<final ids>" [--intent ...] --executor
+   claude-code --allow-edits --pending-approvals --state-dir .sati --summary-json
+   .sati/last-run.json [--test-command "<cmd>"] [--approve <action> ...]`
+
+7. **Act on `.sati/last-run.json`** (`status`, `run_id`, `pending_approvals`):
+   - `NEEDS_APPROVAL`: show each pending agent and action and ask the user. Then
+     `SATI resume <run_id> --executor claude-code --allow-edits --pending-approvals
+     --state-dir .sati --summary-json .sati/last-run.json [--test-command "<cmd>"]`
+     with `--approve <action>` for each approved action (none if all declined).
+   - `PAUSED` (Claude usage limit): tell the user; resume the same way later.
+   - `INCOMPLETE`: report the escalations and unmet criteria. It is not a success.
+
+8. **Report.** Each agent's outcome, every file changed, the test results, the
+   acceptance criteria (met or unmet), escalations and open approvals. Report
+   success only when `status` is `SUCCESS`.
 """
 
 

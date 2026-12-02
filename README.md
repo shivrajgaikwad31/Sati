@@ -45,12 +45,38 @@ any project:
 ```
 
 The Claude Code session becomes the Master Orchestrator:
-1. It runs `sati plan --json`.
-2. It shows you the plan and asks before starting.
-3. It runs only the selected agents, stage by stage, with agents in a stage in parallel.
-4. It asks before any sensitive action.
+1. It runs `sati plan --json --candidates 12`, which returns the request's intent, risk level, plan and a shortlist of candidate agents.
+2. If you asked a question, it answers you directly and starts no agents.
+3. It checks the selection and can replace agents with `--agents`. Companion checks such as tests, review and API security are always re-added.
+4. It asks you first only when the risk is `high` (for example deletion or architecture changes) or `irreversible` (deploys, destructive database work, payments, outbound messages). Low- and medium-risk work starts straight away.
+5. It runs the plan with the Sati engine (`sati run --executor claude-code --allow-edits --pending-approvals`). The engine adds workspace isolation, conflict checks, approval gates, budgets, Master-run tests and checkpoints.
+6. If the engine needs an approval, the run stops with status `NEEDS_APPROVAL`. The Master asks you, then continues with `sati resume <run_id> --approve <action>`.
 
 The other 190+ agents are never loaded, so they cost nothing.
+
+**Intent and risk.**
+
+| Intent | Example | Agents may edit? |
+|---|---|---|
+| `question` | "Explain how retries work" | No |
+| `investigate` | "Why is the login page slow?", "Review X, do not change code" | No |
+| `change` | "Add pagination to api.py" | Yes, in isolated copies |
+
+- A plan is never empty. A change with no matching specialist gets `feature-implementer`, or `technical-writer` for documentation files. A diagnosis gets `root-cause-analyst`.
+- Irreversible actions always need a human, even with `--mode auto`.
+
+**Interruptions, approvals and history.**
+- Every claude-code run writes a checkpoint to `.sati/runs/<run_id>/` (the folder ignores itself in git).
+- `sati resume <run_id>` continues a run after a crash, a closed terminal or a Claude usage limit. Finished agents are not re-run.
+- A usage limit pauses the run (status `PAUSED`) instead of failing it.
+- `sati history` lists recent runs. `sati lessons` lists remediation lessons.
+- Exit codes: `0` success, `1` incomplete, `2` bad request, `3` budget refused, `4` needs approval, `5` paused.
+
+**Verification.**
+- The requirements analyst writes acceptance criteria. Without one, the request itself is the criterion.
+- `code-review-agent` checks each criterion. Unmet criteria trigger one fix-and-re-check round before the run is marked `INCOMPLETE`.
+- If an agent claims it added tests but changed no test file, the run is escalated.
+- A test command that passed is remembered as a project fact and reused.
 
 **From the terminal, with Sati's budgets, cache and dashboard:**
 
@@ -77,7 +103,7 @@ about 136K for a default session. Agents never get shell access.
 - If tests fail, it activates `build-error-resolver` with the failure output, then re-runs the tests.
 - If tests still fail, the run reports an escalation. It never reports success with failing tests.
 
-**In `/sati` mode**, specialists run as restricted agents: `sati-specialist-readonly` (Read/Grep/Glob) for discovery and design, `sati-specialist` (+Edit/Write) for build, verify and release work. Neither has a shell or an agent-launch tool. Both are installed by `sati install-command`.
+**In `/sati` mode**, specialists run inside the engine as lean `claude -p` sessions, the same as `sati run`. `sati install-command` still installs the restricted `sati-specialist-readonly` and `sati-specialist` agent definitions for manual use. Neither has a shell or an agent-launch tool.
 
 `--executor claude` / `--analyzer claude` are the alternative: they call the
 Claude API directly and need `ANTHROPIC_API_KEY`. If any Claude analyzer
@@ -105,8 +131,12 @@ Stage 4 - VERIFY      Api Security Agent, Unit Testing Agent, Integration Testin
 | Stages and parallelism | `planner.py`: phases run in order; agents in a phase run in parallel, up to `--max-concurrency` |
 | Continuous reassessment | `orchestrator._reassess`: requested expertise is mapped to registered agents, capped by `max_added_agents` |
 | Cost control | `resources.py` + optimisation services: per-agent token grants with a reserve for essential checks, spend limit, cost-aware model routing, result caching, relevance-filtered context. See [docs/OPTIMISATION.md](docs/OPTIMISATION.md) |
-| Human approval (default REVIEW mode) | `approval.py`: agent-level gates (deploy, migrations, deletion…) and result-level `sensitive_actions` |
-| No silent failures | Executor errors become `FAILED` with the error recorded, one retry, then `STOPPED` |
+| Human approval (default REVIEW mode) | `approval.py`: agent-level gates (deploy, migrations, deletion…) and result-level `sensitive_actions`. Irreversible actions are asked even in AUTO mode. |
+| Intent-shaped plans | `intent.py` + `analyzer.apply_selection_policy`: questions and investigations run read-only, and no plan is empty |
+| No silent failures | `failures.py`: transient errors retry on the same model, schema or blocked errors retry one tier up, environment errors escalate, and usage limits pause the run. A failing specialist hands over to its domain generalist once. |
+| Resumable runs | `session.py` + `journal.py`: a checkpoint after every agent, plus `sati resume` |
+| Acceptance check | `orchestrator._verify_criteria`: the verifier reports each criterion; unmet ones get a fix round |
+| Learning under supervision | `lessons.py`: built-in and human-approved lessons guide remediation; new candidates are proposed, never auto-applied |
 
 Agents (executors) are stateless. They receive a prepared `AgentTask`, which
 includes summaries of the upstream agents' output, and return an `ExecutionResult`.

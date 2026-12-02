@@ -204,12 +204,20 @@ def test_install_command(tmp_path, capsys):
     dest = tmp_path / "commands" / "sati.md"
     assert main(["install-command", "--dest", str(dest)]) == 0
     text = dest.read_text(encoding="utf-8")
-    assert "$ARGUMENTS" in text and "-m sati plan --json" in text and "{python}" not in text
+    assert "$ARGUMENTS" in text and "{python}" not in text
     assert main(["install-command", "--dest", str(dest)]) == 2  # no silent overwrite
     paths = install_command(dest, force=True)
     assert paths[0] == dest and len(paths) == 3
-    assert command_text("py").count('"py" -m sati') == 3
-    assert "general-purpose`" not in text.replace("never\n   `general-purpose`", "")
+    assert command_text("py").count('"py" -m sati') == 1  # defined once as SATI
+    # Round-3: /sati drives the engine, so it gets isolation, conflict checks,
+    # approval gates and checkpoints instead of prose-only rules.
+    flat = " ".join(text.split())
+    assert "override any global rule" in flat  # precedence over ECC/Ruflo agent rules
+    assert "SATI plan --json --candidates" in flat and "direct_answer" in flat
+    assert "--executor claude-code --allow-edits --pending-approvals" in flat
+    assert "SATI resume <run_id>" in flat and "NEEDS_APPROVAL" in flat and "PAUSED" in flat
+    assert '"low" or "medium"' in flat  # risk-based: no approval prompt for low risk
+    assert "only when `status` is `SUCCESS`" in flat
     # Enforced central control: no agent-launch tool and no shell for specialists.
     for name, tools in (("sati-specialist-readonly", "Read, Grep, Glob"),
                         ("sati-specialist", "Read, Grep, Glob, Edit, Write")):
