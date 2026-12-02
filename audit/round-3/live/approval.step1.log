@@ -1,0 +1,60 @@
+WARNING sati.approval: approval needed: file_deletion for dead-code-cleaner
+Objective:     Remove the dead code from pricing.py
+Complexity:    low
+Technologies:  python
+Analyzer:      heuristic
+Activated:     4 of 202 agents (198 stay INACTIVE)
+
+Stage 1 - BUILD (parallel)
+  - Python Developer [standard]: matched: python
+  - Dead Code Cleaner [light]: matched: dead-code
+
+Stage 2 - VERIFY (parallel)
+  - Unit Testing Agent [standard]: code is being written or changed
+  - Code Review Agent [standard]: every code change is reviewed
+
+Estimate:      ~32,377 tokens, ~$0.1500 (budget 2,000,000)
+  python-developer                     claude-sonnet-5-5    ~8,543
+  dead-code-cleaner                    claude-haiku-5-5     ~5,969
+  unit-testing-agent                   claude-sonnet-5-5    ~8,925
+  code-review-agent                    claude-sonnet-5-5    ~8,940
+
+Execution log
+  [SELECTED] python-developer: selected by Master Agent
+  [SELECTED] dead-code-cleaner: selected by Master Agent
+  [SELECTED] unit-testing-agent: selected by Master Agent
+  [SELECTED] code-review-agent: selected by Master Agent
+  [QUEUED] python-developer: dependencies satisfied
+  [STOPPED] dead-code-cleaner: human approval denied for file_deletion
+  [ACTIVE] python-developer: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] python-developer: validating output
+  [APPLIED] python-developer: 1 file(s): pricing.py
+  [COMPLETED] python-developer: output accepted
+  [QUEUED] unit-testing-agent: dependencies satisfied
+  [QUEUED] code-review-agent: dependencies satisfied
+  [ACTIVE] unit-testing-agent: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] code-review-agent: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] unit-testing-agent: validating output
+  [APPLIED] unit-testing-agent: 1 file(s): test_pricing.py
+  [COMPLETED] unit-testing-agent: output accepted
+  [REVIEW] code-review-agent: validating output
+  [COMPLETED] code-review-agent: output accepted
+  [CRITERIA] 1 checked: all met
+  [TESTS] python -m pytest -q -p no:cacheprovider: passed in 3.3s
+
+Results
+  COMPLETED python-developer (attempts 1): Removed `legacy_round` and `_unused_tax_table` from pricing.py. A grep of the project found no references to either outside their own definitions. I also removed `import math`, which only `legacy_round` used. `apply_discount` is unchanged. I didn't run the tests.
+  STOPPED   dead-code-cleaner (attempts 0): human approval denied for file_deletion
+  COMPLETED unit-testing-agent (attempts 1): pricing.py is clean: only apply_discount remains, with no unused imports. I added 5 tests to test_pricing.py and did not run them. No defects found. Please run pytest.
+  COMPLETED code-review-agent (attempts 1): No findings. pricing.py now holds only apply_discount, which is used and tested. A grep of the project for legacy_round, _unused_tax_table and math returns nothing, so no dangling references or leftover imports remain. I did not run the tests.
+
+Files changed (applied after approval)
+  pricing.py
+  test_pricing.py
+
+Test run: python -m pytest -q -p no:cacheprovider -> PASSED (exit 0, 3.3s)
+  NEEDS APPROVAL: file_deletion for dead-code-cleaner
+
+NEEDS_APPROVAL - run 20261202-144022-0da9 - tokens in/out: 116570/3299
+Continue with: sati resume 20261202-144022-0da9 [--approve ACTION ...] (plus the same --executor/--state-dir options)
+exit=4

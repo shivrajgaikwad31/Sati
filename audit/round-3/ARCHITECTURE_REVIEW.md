@@ -81,12 +81,27 @@ The live wf1 run above came before these fixes. None of them changes a path that
 
 This confirms that the new contract fields (`handover`, `acceptance_criteria`, `criteria_results`) work with real `claude -p` sessions.
 
+**Live approval scenario, 2026-12-02** (`live/approval_dead_code*/`, logs `approval*.step*.log`).
+
+The request was "Remove the dead code from pricing.py". The plan's risk was `high`, because `dead-code-cleaner` needs `file_deletion` approval to activate. Every run used the `/sati` engine command with `--pending-approvals` and no pre-approval, then `sati resume <run_id> --approve file_deletion`.
+
+The resume mechanics worked from the first run: the run stopped with exit 4 and status `NEEDS_APPROVAL`, the pending approval was recorded, resume used the same run ID, completed agents were not re-run, and `sati history` showed the run. But in three runs, **another agent did the held work before you could approve it**. Each bypass was fixed with a regression test, and the next run checked the fix:
+
+| Run | What did the held work | Fix |
+|---|---|---|
+| v1 | `python-developer`, planned only because a `.py` file was named | A language specialist implied only by a file name is dropped when a build agent that needs approval is in the plan (`analyzer._raw`; golden case added) |
+| v2 | `build-error-resolver`, started by the acceptance-criteria fix round | No automatic fix round, for criteria or tests, while agents wait for approval; it escalates instead. On resume the verifier re-checks once the held agent has run. Delivery is re-judged on resume, and a held run is not reported as "no change applied". |
+| v3 | `python-developer`, added by reassessment at another agent's request | Agents added mid-run (reassessment or fallback) run read-only while any agent waits for approval |
+| **v4** | **Nothing**: the dead code was still present at `NEEDS_APPROVAL` | Resume ran `dead-code-cleaner`, which removed the code, then `code-review-agent` re-checked the criteria (all met). Master tests passed, the run ended **SUCCESS** (exit 0), and the hidden acceptance test passes. |
+
+**Remaining limit:** a planned implementer that you asked for in the same request can still do overlapping work. For example, "refactor X and remove dead code" plans `refactoring-agent` next to `dead-code-cleaner`. The approval gate applies to an agent's activation, not to a kind of edit. Actual file deletions are always gated when they are applied, whichever agent makes them.
+
 **Not yet verified live:**
 - the full `/sati` slash-command conversation, where Claude Code itself follows the template;
-- a real `NEEDS_APPROVAL` → resume cycle and a real usage-limit pause;
+- a real usage-limit pause;
 - wf2–wf5.
 
-These paths are covered only by unit tests.
+These are covered only by unit tests.
 
 **One observation from the live run, now fixed:** the read-only `requirements-analyst` put a full implementation in its deliverable, because the generic "no edit tools → put the code in your deliverable" rule overrode its remit. `prompts.permissions_for` no longer gives that rule to DISCOVERY and DESIGN agents, and a test covers it (261 passed).
 
