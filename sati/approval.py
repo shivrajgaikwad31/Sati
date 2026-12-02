@@ -11,6 +11,15 @@ logger = logging.getLogger(__name__)
 
 A = SensitiveAction
 
+# Round-3 review: AUTO mode approved production deployment, destructive database
+# work, payments and outbound messages. These cannot be undone, so a human is
+# always asked, in every mode. With no human present they are denied.
+IRREVERSIBLE_ACTIONS = frozenset({A.PRODUCTION_DEPLOYMENT, A.DESTRUCTIVE_DB_OPERATION,
+                                  A.FINANCIAL_TRANSACTION, A.EXTERNAL_COMMUNICATION})
+# Also asked in AUTO mode: the Master runs the test command unsandboxed, so a changed
+# conftest.py, package.json script or CI file is code the Master would execute.
+ALWAYS_ASK = IRREVERSIBLE_ACTIONS | {A.EXECUTION_CONFIG_CHANGE}
+
 # Agents whose very activation implies a sensitive action.
 AGENT_SENSITIVITY: dict[str, tuple[SensitiveAction, ...]] = {
     "cloud-deployment-agent": (A.PRODUCTION_DEPLOYMENT,),
@@ -53,19 +62,25 @@ class ConsoleApprover:
 
 
 class ApprovalGate:
-    def __init__(self, mode: OperatingMode, approver: Approver):
+    def __init__(self, mode: OperatingMode, approver: Approver, *,
+                 always_ask: frozenset[SensitiveAction] = ALWAYS_ASK):
+        """``always_ask`` is asked even in AUTO mode. Only sandboxed audits clear it."""
         self.mode = mode
         self._approver = approver
+        self._always_ask = always_ask
 
     def check(
         self, agent_id: str, actions: tuple[SensitiveAction, ...], context: str
     ) -> tuple[bool, str]:
-        """Return (allowed, explanation). AUTO mode allows but records it."""
+        """Return (allowed, explanation). AUTO mode allows reversible actions but records it."""
         if not actions:
             return True, ""
+        to_ask = actions
         if self.mode == OperatingMode.AUTO:
-            return True, f"auto-approved: {', '.join(a.value for a in actions)}"
-        for action in actions:
+            to_ask = tuple(a for a in actions if a in self._always_ask)
+            if not to_ask:
+                return True, f"auto-approved: {', '.join(a.value for a in actions)}"
+        for action in to_ask:
             if not self._approver.approve(agent_id, action, context):
                 return False, f"human approval denied for {action.value}"
         return True, f"approved: {', '.join(a.value for a in actions)}"

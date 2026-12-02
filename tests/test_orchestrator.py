@@ -117,8 +117,16 @@ def test_sensitive_agent_is_gated_before_activation(registry):
     report = make(registry).run("Deploy the API to production")
     run = next(r for r in report.runs if r.agent_id == "cloud-deployment-agent")
     assert run.state == S.STOPPED and run.attempts == 0
+    # Production deployment is irreversible: AUTO mode still asks, and with no human
+    # (DenyAllApprover) it does not run. With a human who approves, it runs.
     auto = make(registry, mode=OperatingMode.AUTO).run("Deploy the API to production")
-    assert auto.succeeded
+    run = next(r for r in auto.runs if r.agent_id == "cloud-deployment-agent")
+    assert run.state == S.STOPPED and run.attempts == 0
+    approver = ApproveAll()
+    approved = make(registry, mode=OperatingMode.AUTO, approver=approver).run(
+        "Deploy the API to production")
+    assert approved.succeeded
+    assert ("cloud-deployment-agent", SensitiveAction.PRODUCTION_DEPLOYMENT) in approver.asked
 
 
 def test_reassessment_activates_requested_specialist(registry):

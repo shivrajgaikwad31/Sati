@@ -3,7 +3,7 @@
 import pytest
 
 from sati.analyzer import AnalysisError, HeuristicAnalyzer, tokenize
-from sati.approval import ApprovalGate, ConsoleApprover, DenyAllApprover
+from sati.approval import IRREVERSIBLE_ACTIONS, ApprovalGate, ConsoleApprover, DenyAllApprover
 from sati.lifecycle import IllegalTransitionError, transition
 from sati.models import (
     AgentRun,
@@ -200,10 +200,28 @@ def test_no_sensitive_actions_needs_no_approval():
     assert ApprovalGate(OperatingMode.REVIEW, DenyAllApprover()).check("x", (), "") == (True, "")
 
 
-def test_auto_mode_allows_and_records():
+def test_auto_mode_allows_and_records_reversible_actions():
     allowed, why = ApprovalGate(OperatingMode.AUTO, DenyAllApprover()).check(
-        "x", (SensitiveAction.PRODUCTION_DEPLOYMENT,), "")
+        "x", (SensitiveAction.FILE_DELETION,), "")
     assert allowed and "auto-approved" in why
+
+
+@pytest.mark.parametrize("action", sorted(IRREVERSIBLE_ACTIONS, key=lambda a: a.value))
+def test_auto_mode_still_asks_for_irreversible_actions(action):
+    # Round-3 review: AUTO approved production deployment without asking.
+    allowed, why = ApprovalGate(OperatingMode.AUTO, DenyAllApprover()).check("x", (action,), "")
+    assert not allowed and action.value in why
+
+
+def test_auto_mode_still_asks_before_changing_execution_config():
+    # The Master runs the test command unsandboxed: changed test config is code it runs.
+    gate = ApprovalGate(OperatingMode.AUTO, DenyAllApprover())
+    assert not gate.check("x", (SensitiveAction.EXECUTION_CONFIG_CHANGE,), "")[0]
+
+
+def test_sandbox_gate_may_waive_irreversible_check():
+    gate = ApprovalGate(OperatingMode.AUTO, DenyAllApprover(), always_ask=frozenset())
+    assert gate.check("x", (SensitiveAction.PRODUCTION_DEPLOYMENT,), "")[0]
 
 
 @pytest.mark.parametrize("answer,expected", [("y", True), ("YES", True), ("", False), ("n", False)])

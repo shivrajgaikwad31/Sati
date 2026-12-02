@@ -225,9 +225,11 @@ def audit_agent(registry: AgentRegistry, spec: AgentSpec, executor: Executor) ->
     services = PlatformServices.create(ResourceManager(max_concurrency=1), use_cache=False,
                                        backoff_base=0.0, project="audit")
     # AUTO mode: specialists here are read-only, so flagged actions are recorded, not run.
+    # That is also why irreversible actions need no human here (always_ask is empty):
+    # activating a deployment agent in the sandbox cannot deploy anything.
     # Two attempts, with model escalation on retry: the same rule as real runs.
-    orchestrator = MasterOrchestrator(registry, HeuristicAnalyzer(registry), executor,
-                                      ApprovalGate(OperatingMode.AUTO, DenyAllApprover()),
+    gate = ApprovalGate(OperatingMode.AUTO, DenyAllApprover(), always_ask=frozenset())
+    orchestrator = MasterOrchestrator(registry, HeuristicAnalyzer(registry), executor, gate,
                                       services=services, max_attempts=AUDIT_ATTEMPTS)
     request = build_request(spec)
     started = time.perf_counter()

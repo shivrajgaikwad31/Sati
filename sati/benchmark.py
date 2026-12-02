@@ -93,7 +93,9 @@ class Measurement:
 def measure(registry: AgentRegistry, request: str, services: PlatformServices) -> Measurement:
     orchestrator = MasterOrchestrator(
         registry, HeuristicAnalyzer(registry), SimulatedExecutor(),
-        ApprovalGate(OperatingMode.AUTO, DenyAllApprover()), services=services)
+        # Simulated executor: nothing is deployed or deleted, so nothing needs a human.
+        ApprovalGate(OperatingMode.AUTO, DenyAllApprover(), always_ask=frozenset()),
+        services=services)
     report = orchestrator.run(request)
     completed = sum(1 for r in report.runs if r.state.value == "COMPLETED")
     budget = services.resources.budget
