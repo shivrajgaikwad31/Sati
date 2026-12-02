@@ -21,6 +21,11 @@ from sati.registry import AgentRegistry
 from sati.testing import TestRun
 
 CHECKPOINT_FORMAT = 1
+# Stops caused by a run's own limits; a resumed run (fresh budget, clock and call
+# count) runs those agents again.
+DEADLINE_STOP = "run deadline reached"
+RESUMABLE_STOPS = (DEADLINE_STOP, "token budget exhausted", "model call limit reached",
+                   "token budget kept for essential checks")
 
 
 @dataclass
@@ -171,3 +176,25 @@ def decode_session(data: dict[str, Any], registry: AgentRegistry) -> RunSession:
         unmet_criteria=list(data["unmet_criteria"]),
         fallbacks_used=set(data["fallbacks_used"]), paused=data["paused"],
     )
+
+
+# ------------------------------------------------------------ resume rules
+def needs_rerun(run: AgentRun, approved: frozenset[SensitiveAction]) -> bool:
+    """Whether ``sati resume`` runs this agent again."""
+    if run.state == AgentState.COMPLETED:
+        return False
+    if run.state != AgentState.STOPPED:
+        return True  # interrupted, paused or failed mid-run
+    error = run.error or ""
+    if any(reason in error for reason in RESUMABLE_STOPS):
+        return True  # stopped by this run's limits, not by the agent's own work
+    if "denied" not in error:
+        return False
+    return any(a.value in error for a in approved) or (
+        SensitiveAction.BUDGET_OVERRUN in approved and "overrun denied" in error)
+
+
+def held_for_approval(session: RunSession) -> list[str]:
+    """Agents stopped only because a human has not approved them yet."""
+    return [a for a, r in session.runs.items()
+            if r.state == AgentState.STOPPED and "approval denied" in (r.error or "")]

@@ -154,7 +154,50 @@ def test_pending_approval_then_resume_with_approval(registry, tmp_path):
                           approver=RecordingApprover(approved))
     resumed = second.resume(report.run_id, approved)
     assert resumed.succeeded
-    assert [t.spec.agent_id for t in executor.tasks] == ["dead-code-cleaner"]
+    # The held agent runs, then the verifier re-checks the criteria; nothing else re-runs.
+    assert [t.spec.agent_id for t in executor.tasks] == ["dead-code-cleaner",
+                                                         "code-review-agent"]
+
+
+def test_no_fix_round_does_held_work_and_resume_rechecks(registry, tmp_path):
+    # Live approval run 2: the criteria fix round sent build-error-resolver, which
+    # removed the dead code that dead-code-cleaner was waiting for approval to remove.
+    root, state = tmp_path / "p", tmp_path / "s"
+    root.mkdir()
+    verdicts = iter([False, True])
+
+    def review(task):
+        return ExecutionResult("reviewed", "findings", criteria_results=tuple(
+            CriterionResult(c, next(verdicts), "e") for c in task.criteria[:1]))
+    script = {"code-review-agent": review,
+              "dead-code-cleaner": ExecutionResult("removed", "ok",
+                                                   changes=(change("pricing.py"),))}
+    held = orchestrator(registry, EditingCalls(script), root=root, state_dir=state,
+                        approver=RecordingApprover()).run(CLEANUP)
+    assert report_status(held) == "NEEDS_APPROVAL"
+    assert "build-error-resolver" not in {r.agent_id for r in held.runs}
+    assert any("wait for approval" in e for e in held.escalations)
+
+    approved = frozenset({SensitiveAction.FILE_DELETION})
+    executor = EditingCalls(script)
+    done = orchestrator(registry, executor, root=root, state_dir=state,
+                        approver=RecordingApprover(approved)).resume(held.run_id, approved)
+    assert [t.spec.agent_id for t in executor.tasks] == ["dead-code-cleaner",
+                                                         "code-review-agent"]
+    assert done.unmet_criteria == () and report_status(done) == "SUCCESS"
+
+
+def test_agents_added_while_work_is_held_run_read_only(registry, tmp_path):
+    # Live approval run 3: reassessment added python-developer, which removed the
+    # dead code that dead-code-cleaner was waiting for approval to remove.
+    ask = ExecutionResult("tests added", "ok",
+                          additional_expertise=("Python Developer: remove the dead code",))
+    executor = EditingCalls({"unit-testing-agent": ask})
+    report = orchestrator(registry, executor, root=tmp_path,
+                          approver=RecordingApprover()).run(CLEANUP)
+    (added,) = executor.ran("python-developer")
+    assert added.read_only and report_status(report) == "NEEDS_APPROVAL"
+    assert any("wait for approval" in e for e in report.events)
 
 
 def test_resume_without_approval_keeps_denied_agent_stopped(registry, tmp_path):

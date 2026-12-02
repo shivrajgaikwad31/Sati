@@ -52,6 +52,10 @@ GOLDEN = [
     ("Add Google authentication to my existing React and FastAPI application.", C,
      {"authentication-authorisation-agent", "api-security-agent",
       "integration-testing-agent"} | BUILD_COMPANIONS, set()),
+    # Live approval run: a gated specialist must not get an ungated twin that does
+    # its work without approval; the file-named language agent is only a fallback.
+    ("Remove the dead code from pricing.py", C, {"dead-code-cleaner"} | BUILD_COMPANIONS,
+     {"python-developer"}),
     # Others.
     ("Speed up the React dashboard rendering", C, {"web-performance-engineer"}, set()),
     ("Could you add input validation to the signup form?", C, BUILD_COMPANIONS, set()),

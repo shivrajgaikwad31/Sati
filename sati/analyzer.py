@@ -15,6 +15,7 @@ import re
 from collections import defaultdict
 from typing import Protocol
 
+from sati.approval import AGENT_SENSITIVITY
 from sati.intent import Intent, classify_intent, has_no_change_phrase, is_diagnostic
 from sati.models import Complexity, Phase, Selection, TaskAnalysis
 from sati.registry import AgentRegistry
@@ -111,7 +112,12 @@ def docs_only(request: str) -> bool:
     return bool(DOC_FILE.search(lowered)) and not CODE_FILE.search(lowered)
 
 
-def tokenize(text: str) -> frozenset[str]:
+def extension_tokens(text: str) -> frozenset[str]:
+    """Language tokens implied only by a named file (e.g. "pricing.py" -> "python")."""
+    return tokenize(text) - tokenize(text, with_extensions=False)
+
+
+def tokenize(text: str, *, with_extensions: bool = True) -> frozenset[str]:
     """Lowercase tokens plus synonyms, hyphenated bigrams and a ``new-app`` marker."""
     lowered = text.lower()
     words = re.findall(r"[a-z0-9#.+]+(?:-[a-z0-9]+)*", lowered)
@@ -122,7 +128,7 @@ def tokenize(text: str) -> frozenset[str]:
     # still match an "integration-tests" trigger after "tests" -> "testing".
     for seq in (words, normalized):
         tokens |= {f"{a}-{b}" for a, b in zip(seq, seq[1:])}
-    if _wants_code_change(lowered, tokens):
+    if with_extensions and _wants_code_change(lowered, tokens):
         for word in words:
             dot = word.rfind(".")
             if dot > 0 and word[dot:] in EXTENSION_TOKENS:
@@ -305,10 +311,19 @@ class HeuristicAnalyzer:
         if self._agents is not None:
             self.name = "master"
 
-    def _raw(self, tokens: frozenset[str]) -> list[Selection]:
+    def _raw(self, request: str, tokens: frozenset[str]) -> list[Selection]:
         if self._agents is not None:
             return [Selection(a, "chosen by the Master Orchestrator") for a in self._agents]
         scores = _cap_per_domain(self._registry, score_agents(self._registry, tokens))
+        # Live approval run: "Remove the dead code from pricing.py" planned the gated
+        # dead-code-cleaner and, because a .py file was named, python-developer, which
+        # did the same work without approval. A language specialist implied only by a
+        # file name is dropped when a build agent that needs approval is in the plan.
+        implied = extension_tokens(request)
+        by_file = {a for a in scores if self._registry.get(a).triggers & tokens <= implied}
+        if any(self._registry.get(a).phase == Phase.BUILD and a in AGENT_SENSITIVITY
+               for a in scores if a not in by_file):
+            scores = {a: s for a, s in scores.items() if a not in by_file}
         return [
             Selection(a, "matched: " + ", ".join(sorted(self._registry.get(a).triggers & tokens)))
             for a in scores
@@ -321,7 +336,8 @@ class HeuristicAnalyzer:
         intent = self._intent or classify_intent(request)
         new_app = "new-app" in tokens and intent == Intent.CHANGE
         selections, complexity = apply_selection_policy(
-            self._registry, self._raw(tokens), new_app=new_app, intent=intent, request=request)
+            self._registry, self._raw(request, tokens), new_app=new_app, intent=intent,
+            request=request)
         notes = ("treated as a new application",) if new_app else ()
         if intent != Intent.CHANGE:
             notes += (f"intent: {intent.value}; agents run read-only",)

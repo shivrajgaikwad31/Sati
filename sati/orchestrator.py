@@ -53,7 +53,8 @@ from sati.reporting import report_status, report_summary  # noqa: F401 (re-expor
 from sati.resources import ResourceManager
 from sati.routing import RoutingError
 from sati.services import PlatformServices
-from sati.session import RunSession, decode_session, encode_session
+from sati.session import (DEADLINE_STOP, RunSession, decode_session, encode_session,
+                          held_for_approval, needs_rerun)
 from sati.testing import TestRun, run_tests
 
 logger = logging.getLogger(__name__)
@@ -76,11 +77,6 @@ GENERALIST_FALLBACK = {"frontend": "frontend-developer", "backend": "backend-dev
 TEST_CLAIM = re.compile(r"\b(?:added|wrote|written|created)\b[^.]{0,40}?\btests?\b",
                         re.IGNORECASE)
 EDIT_PHASES = frozenset({Phase.BUILD, Phase.VERIFY, Phase.RELEASE})
-# Stops caused by a run's own limits; a resumed run (fresh budget, clock and call
-# count) runs those agents again.
-DEADLINE_STOP = "run deadline reached"
-RESUMABLE_STOPS = (DEADLINE_STOP, "token budget exhausted", "model call limit reached",
-                   "token budget kept for essential checks")
 
 
 class MasterOrchestrator:
@@ -184,8 +180,15 @@ class MasterOrchestrator:
         session = decode_session(journal.load_checkpoint(run_id), self.registry)
         session.tokens = tokenize(session.request)
         session.paused = ""
+        session.undelivered = False  # judged again when the resumed run finishes
         reset = [agent_id for agent_id, run in session.runs.items()
-                 if self._needs_rerun(run, approved)]
+                 if needs_rerun(run, approved)]
+        verifier = session.runs.get(CRITERIA_VERIFIER)
+        if (verifier is not None and verifier.state == S.COMPLETED and any(
+                self.registry.get(a).phase in EDIT_PHASES for a in reset)):
+            # Work that was held back now runs, so the criteria are checked again.
+            reset.append(CRITERIA_VERIFIER)
+            session.unmet_criteria = []
         for agent_id in reset:
             # A fresh run gets fresh retry bookkeeping (review: a stale last error made
             # the first resumed failure count as a "repeated identical failure").
@@ -199,20 +202,6 @@ class MasterOrchestrator:
                                  if approved else ""))
         self.services.context.begin_run()
         return self._drive(session)
-
-    @staticmethod
-    def _needs_rerun(run: AgentRun, approved: frozenset[SensitiveAction]) -> bool:
-        if run.state == S.COMPLETED:
-            return False
-        if run.state != S.STOPPED:
-            return True  # interrupted, paused or failed mid-run
-        error = run.error or ""
-        if any(reason in error for reason in RESUMABLE_STOPS):
-            return True  # stopped by this run's limits, not by the agent's own work
-        if "denied" not in error:
-            return False
-        return any(a.value in error for a in approved) or (
-            SensitiveAction.BUDGET_OVERRUN in approved and "overrun denied" in error)
 
     def _reschedule(self, session: RunSession, reset: list[str]) -> None:
         """Pending stages keep only agents that still have to run; others are added."""
@@ -270,8 +259,9 @@ class MasterOrchestrator:
 
     def _check_delivery(self, session: RunSession) -> None:
         """Round-2 findings: say so when a build applied nothing or tests went unrun."""
+        held = held_for_approval(session)
         if (getattr(self._executor, "edits_enabled", False) and not session.files_changed
-                and self._plans_code_changes(session)):
+                and self._plans_code_changes(session) and not held):  # held: not yet due
             session.undelivered = True
             self._escalate(session, "master-orchestrator",
                            "build request finished but no change was applied to the project")
@@ -349,8 +339,8 @@ class MasterOrchestrator:
         session.fallbacks_used.add(agent_id)
         session.added.append(Selection(generalist, f"takes over from {agent_id} after "
                                                    "repeated failure"))
-        if agent_id in session.read_only:
-            session.read_only.add(generalist)
+        if agent_id in session.read_only or held_for_approval(session):
+            session.read_only.add(generalist)  # never edits around a pending approval
         self._set(session, AgentRun(generalist), S.SELECTED,
                   f"fallback for {agent_id} after repeated failure")
         session.pending.insert(0, Stage(self.registry.get(generalist).phase, (generalist,)))
@@ -534,8 +524,22 @@ class MasterOrchestrator:
         session.unmet_criteria = unmet
         verdict = "all met" if not unmet else f"{len(unmet)} unmet"
         session.events.append(f"[CRITERIA] {len(results)} checked: {verdict}")
-        if unmet:
+        if unmet and not self._held_for_approval(session, "acceptance criteria not met"):
             self._remediate_criteria(session, unmet)
+
+    def _held_for_approval(self, session: RunSession, problem: str) -> bool:
+        """True (and escalated) when agents wait for approval: no fix round then.
+
+        Live approval run: with dead-code-cleaner held for file_deletion, the
+        criteria fix round sent build-error-resolver, which did the held work
+        without approval. The held agents run on resume, and the checks repeat.
+        """
+        held = held_for_approval(session)
+        if held:
+            self._escalate(session, "master-orchestrator",
+                           f"{problem} while {', '.join(held)} wait for approval; "
+                           "no automatic fix round until they have run")
+        return bool(held)
 
     def _remediate_criteria(self, session: RunSession, unmet: list[str]) -> None:
         listed = "; ".join(unmet)
@@ -637,6 +641,8 @@ class MasterOrchestrator:
             self._escalate(session, "master-orchestrator",
                            f"test command could not run: {result.output_tail}")
             return
+        if self._held_for_approval(session, "tests failing"):
+            return
         detail = f"FAILED: {result.command}\n{result.output_tail}"
         # Curated lessons, e.g. a stale xfail marker or a file left open on Windows.
         for lesson in self.services.lessons.matching(result.output_tail):
@@ -705,11 +711,15 @@ class MasterOrchestrator:
                     new_ids.append(match)
                     session.added.append(Selection(match, f"requested by {agent_id}: {need}"))
         read_only = not self._plans_code_changes(session)
+        held = held_for_approval(session)
         for agent_id in new_ids:
             note = "activated during reassessment"
             if read_only:  # round-2 finding: a docs request gained a test file
                 session.read_only.add(agent_id)
                 note += "; read-only: the request plans no code changes"
+            elif held:  # live approval run 3: an added agent did the held agent's work
+                session.read_only.add(agent_id)
+                note += f"; read-only: {', '.join(held)} wait for approval"
             self._set(session, AgentRun(agent_id), S.SELECTED, note)
         self._schedule(session, stage, new_ids)
 
