@@ -1,0 +1,89 @@
+Objective:     Add a count_by_tag() method to NoteStore in notes.py that returns a dict mapping each tag to how many notes have it. Add a unit test.
+Complexity:    low
+Technologies:  python
+Analyzer:      heuristic
+Activated:     4 of 202 agents (198 stay INACTIVE)
+
+Stage 1 - DISCOVERY (single)
+  - Requirements Analyst [standard]: matched: add
+
+Stage 2 - BUILD (single)
+  - Python Developer [standard]: matched: python
+
+Stage 3 - VERIFY (parallel)
+  - Unit Testing Agent [standard]: matched: testing
+  - Code Review Agent [standard]: every code change is reviewed
+
+Estimate:      ~35,372 tokens, ~$0.1987 (budget 2,000,000)
+  requirements-analyst                 claude-sonnet-5-5    ~8,626
+  python-developer                     claude-sonnet-5-5    ~8,770
+  unit-testing-agent                   claude-sonnet-5-5    ~8,980
+  code-review-agent                    claude-sonnet-5-5    ~8,996
+
+Execution log
+  [SELECTED] requirements-analyst: selected by Master Agent
+  [SELECTED] python-developer: selected by Master Agent
+  [SELECTED] unit-testing-agent: selected by Master Agent
+  [SELECTED] code-review-agent: selected by Master Agent
+  [QUEUED] requirements-analyst: dependencies satisfied
+  [ACTIVE] requirements-analyst: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] requirements-analyst: validating output
+  [COMPLETED] requirements-analyst: output accepted
+  [QUEUED] python-developer: dependencies satisfied
+  [ACTIVE] python-developer: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] python-developer: validating output
+  [APPLIED] python-developer: 2 file(s): notes.py, test_notes.py
+  [COMPLETED] python-developer: output accepted
+  [QUEUED] unit-testing-agent: dependencies satisfied
+  [QUEUED] code-review-agent: dependencies satisfied
+  [ACTIVE] unit-testing-agent: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] code-review-agent: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] unit-testing-agent: validating output
+  [APPLIED] unit-testing-agent: 1 file(s): test_notes.py
+  [COMPLETED] unit-testing-agent: output accepted
+  [REVIEW] code-review-agent: validating output
+  [COMPLETED] code-review-agent: output accepted
+  [CRITERIA] 5 checked: all met
+  [TESTS] python -m pytest -q -p no:cacheprovider: passed in 2.5s
+
+Results
+  COMPLETED requirements-analyst (attempts 1): Read notes.py and test_notes.py. NoteStore keeps Note objects in _notes, and each Note has a tags list. I wrote the method and a test but did not edit any files. Assumption: a tag repeated within one note counts once, because the requirement is how many notes have the tag.
+  COMPLETED python-developer (attempts 1): Added NoteStore.count_by_tag() and test_count_by_tag. Tags are deduplicated per note with set(), so a note repeating a tag counts once. Matching is case-sensitive, since case-insensitivity wasn't requested. I didn't run the tests; the Master runs them.
+  COMPLETED unit-testing-agent (attempts 1): Replaced the single multi-assertion test_count_by_tag in test_notes.py with six focused tests. I didn't run them. The Master should run `python -m pytest`. I found no defects in count_by_tag. Tag matching is case-sensitive, and a test pins that behaviour.
+  COMPLETED code-review-agent (attempts 1): No CRITICAL or HIGH issues. count_by_tag() is correct, non-mutating and idiomatic. I reviewed the supplied excerpts and did not run the tests. Two LOW notes: the test doesn't explicitly assert non-mutation, and it doesn't cover a store whose notes all lack tags. Tag matching is case-sensitive, which is acceptable because it wasn't requested. Approve.
+
+Files changed (applied after approval)
+  notes.py
+  test_notes.py
+
+Test run: python -m pytest -q -p no:cacheprovider -> PASSED (exit 0, 2.5s)
+
+Acceptance criteria
+  [ok] count_by_tag() on an empty store, or on notes without tags, returns {}.
+  [ok] With notes tagged [x,y], [x,x] and [], count_by_tag() returns {'x': 2, 'y': 1}.
+  [ok] A tag repeated within one note is counted once for that note.
+  [ok] count_by_tag() does not modify any note's tags or the store contents.
+  [ok] test_count_by_tag exists in test_notes.py and passes under pytest on Python 3.11.
+
+SUCCESS - run 20261201-070844-c70f - tokens in/out: 119065/6027
+
+------------------------------------------------------------------------------
+OPTIMISATION DASHBOARD - project: wf1_feature
+------------------------------------------------------------------------------
+Tokens        in 18  out 6,027  cache-read 74,415  cache-write 44,632
+Budget        used 125,092 of 2,000,000 (reserve for essential checks 400,000)
+Spend         $0.1793
+Model calls   4  failed 0  retries 0  peak concurrency 2
+Cache         hit rate 0%  (0 hits / 4 misses)
+Savings       0 tokens and $0.0000 from cache; $0.1793 from model routing
+------------------------------------------------------------------------------
+agent                               model                calls    tokens    cost $     sec
+requirements-analyst                sonnet-5-5               1    14,837    0.0261    14.7
+python-developer                    sonnet-5-5               1    46,940    0.0580    13.9
+unit-testing-agent                  sonnet-5-5               1    47,472    0.0511    13.6
+code-review-agent                   sonnet-5-5               1    15,843    0.0441    15.7
+------------------------------------------------------------------------------
+Calls by provider/model
+  anthropic/claude-sonnet-5-5        calls   4  tokens   125,092  $0.1793  failed 0
+------------------------------------------------------------------------------
+exit=0
