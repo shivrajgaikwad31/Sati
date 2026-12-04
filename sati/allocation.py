@@ -11,10 +11,11 @@ import hashlib
 import json
 from dataclasses import dataclass, replace
 
-from sati.budget import EXPECTED_OUTPUT_TOKENS, Grant
+from sati.budget import EXPECTED_OUTPUT_TOKENS, NO_OVERHEAD, Grant, SessionOverhead
 from sati.cache import cache_key, result_from_dict, result_to_dict
 from sati.executors import AgentTask
-from sati.models import ActivationPlan, AgentSpec, ExecutionResult, TaskAnalysis
+from sati.intent import READ_ONLY_INTENTS
+from sati.models import EDIT_PHASES, ActivationPlan, AgentSpec, ExecutionResult, TaskAnalysis
 from sati.prompts import PROMPT_VERSION, agent_system_prompt, agent_user_prompt
 from sati.registry import AgentRegistry
 from sati.remits import REMITS
@@ -31,10 +32,13 @@ class Prepared:
     cache_key: str | None
     cached: ExecutionResult | None = None
     grant: Grant | None = None
+    overhead: SessionOverhead = NO_OVERHEAD  # part of input_estimate, billed as cache
 
     @property
     def estimated_cost_usd(self) -> float:
-        return self.route.profile.cost(self.input_estimate, self.output_estimate)
+        return self.route.profile.cost(self.input_estimate - self.overhead.total,
+                                       self.output_estimate, self.overhead.cache_read,
+                                       self.overhead.cache_write)
 
 
 @dataclass(frozen=True)
@@ -58,13 +62,21 @@ def _tokens(outcome: object) -> tuple[int, int, int, int]:
 
 class ResourceAllocator:
     def __init__(self, registry: AgentRegistry, services: PlatformServices, executor_name: str,
-                 session_overhead_tokens: int = 0):
+                 read_only_overhead: SessionOverhead = NO_OVERHEAD,
+                 edit_overhead: SessionOverhead = NO_OVERHEAD, edits_enabled: bool = False):
         self._registry = registry
         self.services = services
         self._executor_name = executor_name
-        # Fixed per-call context the executor adds (e.g. a Claude Code session).
-        self._overhead = session_overhead_tokens
+        # Per-call context the executor adds (e.g. a Claude Code session); editing
+        # sessions take many more tool turns than read-only ones.
+        self._read_only_overhead = read_only_overhead
+        self._edit_overhead = edit_overhead
+        self._edits_enabled = edits_enabled
         self.catalog_fingerprint = catalog_fingerprint(registry)
+
+    def _overhead_for(self, spec: AgentSpec, read_only: bool) -> SessionOverhead:
+        edits = self._edits_enabled and spec.phase in EDIT_PHASES and not read_only
+        return self._edit_overhead if edits else self._read_only_overhead
 
     # -------------------------------------------------------- preparation
     def prepare(self, spec: AgentSpec, request: str, analysis: TaskAnalysis,
@@ -84,7 +96,8 @@ class ResourceAllocator:
                          criteria=criteria, changed_files=changed_files,
                          test_ownership=test_ownership, lessons=lessons)
         system, prompt = agent_system_prompt(spec), agent_user_prompt(task)
-        estimate = svc.counter.count(system, prompt, route.profile.model) + self._overhead
+        overhead = self._overhead_for(spec, read_only)
+        estimate = svc.counter.count(system, prompt, route.profile.model) + overhead.total
         expected_out = EXPECTED_OUTPUT_TOKENS[spec.tier]
         key = None
         if svc.cache is not None:
@@ -101,8 +114,8 @@ class ResourceAllocator:
                 svc.monitor.audit("cache_hit", spec.agent_id,
                                   f"reused result ({entry.tokens} tokens, ${entry.cost_usd:.4f})")
                 return Prepared(task, route, estimate, expected_out, key,
-                                cached=result_from_dict(entry.payload))
-        return Prepared(task, route, estimate, expected_out, key)
+                                cached=result_from_dict(entry.payload), overhead=overhead)
+        return Prepared(task, route, estimate, expected_out, key, overhead=overhead)
 
     def reserve(self, prepared: Prepared, *, essential: bool, override: bool = False
                 ) -> Prepared | None:
@@ -168,6 +181,7 @@ class ResourceAllocator:
         digest_tokens = svc.context.comms.digest_chars / 3.5
         per_agent: dict[str, tuple[str, int]] = {}
         total, cost, earlier = 0, 0.0, 0
+        read_only = plan.analysis.intent in READ_ONLY_INTENTS
         for stage in plan.stages:
             for agent_id in stage.agent_ids:
                 spec = self._registry.get(agent_id)
@@ -177,10 +191,12 @@ class ResourceAllocator:
                 tokens_in = svc.counter.count(agent_system_prompt(spec), agent_user_prompt(task),
                                               route.profile.model)
                 tokens_in += int(min(earlier, svc.context.max_items) * digest_tokens)
-                tokens_in += self._overhead
+                overhead = self._overhead_for(spec, read_only)
                 tokens_out = EXPECTED_OUTPUT_TOKENS[spec.tier]
-                per_agent[agent_id] = (route.profile.model, tokens_in + tokens_out)
-                total += tokens_in + tokens_out
-                cost += route.profile.cost(tokens_in, tokens_out)
+                per_agent[agent_id] = (route.profile.model,
+                                       tokens_in + overhead.total + tokens_out)
+                total += tokens_in + overhead.total + tokens_out
+                cost += route.profile.cost(tokens_in, tokens_out, overhead.cache_read,
+                                           overhead.cache_write)
             earlier += len(stage.agent_ids)
         return PlanEstimate(total, cost, per_agent)

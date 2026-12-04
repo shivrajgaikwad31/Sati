@@ -15,6 +15,25 @@ from typing import Protocol
 from sati.models import ModelTier
 
 CHARS_PER_TOKEN = 3.5  # conservative: overestimates rather than underestimates
+
+
+@dataclass(frozen=True)
+class SessionOverhead:
+    """Input an executor's session adds beyond the agent prompt, per call.
+
+    Split by cache reads and writes, because that is how it is billed: a
+    multi-turn session re-reads its cached context on every tool turn.
+    """
+
+    cache_read: int = 0
+    cache_write: int = 0
+
+    @property
+    def total(self) -> int:
+        return self.cache_read + self.cache_write
+
+
+NO_OVERHEAD = SessionOverhead()
 EXPECTED_OUTPUT_TOKENS = {ModelTier.DEEP: 8_000, ModelTier.STANDARD: 4_000, ModelTier.LIGHT: 1_500}
 MAX_OUTPUT_TOKENS = 32_000
 DEFAULT_RESERVE_RATIO = 0.2

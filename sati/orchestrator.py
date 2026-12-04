@@ -28,6 +28,7 @@ from sati.allocation import PlanEstimate, Prepared, ResourceAllocator
 from sati.analyzer import (AnalysisError, HeuristicAnalyzer, TaskAnalyzer, overlap_group,
                            tokenize)
 from sati.approval import AGENT_SENSITIVITY, ApprovalGate
+from sati.budget import NO_OVERHEAD
 from sati.cache import analysis_from_dict, analysis_to_dict, cache_key
 from sati.executors import Executor
 from sati.failures import SAME_TIER_CLASSES, FailureClass, classify_failure
@@ -101,7 +102,9 @@ class MasterOrchestrator(VerificationMixin):
         self.resources = self.services.resources
         self._allocator = ResourceAllocator(
             registry, self.services, executor.name,
-            session_overhead_tokens=getattr(executor, "session_overhead_tokens", 0))
+            read_only_overhead=getattr(executor, "read_only_overhead", NO_OVERHEAD),
+            edit_overhead=getattr(executor, "edit_overhead", NO_OVERHEAD),
+            edits_enabled=bool(getattr(executor, "edits_enabled", False)))
         self._max_attempts = max_attempts
         self._max_added = max_added_agents
         self._max_remediation = max_remediation_rounds

@@ -119,3 +119,44 @@ def test_verifier_is_asked_to_cite_a_file_for_every_criterion(registry):
                      criteria=("Robustness: errors are handled explicitly.",))
     prompt = agent_user_prompt(task)
     assert "at least one file" in prompt and "quality" in prompt
+
+
+# ------------------------------------------------- estimates (live run 3)
+REMOVE = ("Add a remove(title) method to NoteStore in notes.py that deletes the first note "
+          "with that title and raises KeyError when no note has that title. Add unit tests.")
+# Measured, run 20261204-122331-883e: (agent, input, cache read, cache write, output).
+RUN3 = (("requirements-analyst", 6, 13198, 2958, 1464),
+        ("python-developer", 6, 34659, 11096, 1044),
+        ("unit-testing-agent", 5, 38252, 15026, 1619),
+        ("code-review-agent", 3, 20406, 16161, 2563))
+
+
+def test_claude_code_estimate_is_close_to_a_measured_live_run(registry, tmp_path):
+    from sati.claude_code import ClaudeCodeExecutor
+    from sati.routing import DEFAULT_PROFILES
+
+    orchestrator = MasterOrchestrator(
+        registry, HeuristicAnalyzer(registry), ClaudeCodeExecutor(tmp_path, allow_edits=True),
+        ApprovalGate(OperatingMode.REVIEW, DenyAllApprover()))
+    plan = orchestrator.plan(REMOVE)
+    assert [a for s in plan.stages for a in s.agent_ids] == [row[0] for row in RUN3]
+    estimate = orchestrator.estimate(plan)
+
+    actual_tokens = sum(sum(row[1:]) for row in RUN3)  # 158,466; the old estimate was ~20K
+    assert 0.7 * actual_tokens <= estimate.tokens <= 1.4 * actual_tokens
+    sonnet = next(p for p in DEFAULT_PROFILES if p.model == "claude-sonnet-5-5")
+    actual_cost = sum(sonnet.cost(i, o, r, w) for _, i, r, w, o in RUN3)
+    assert 0.6 * actual_cost <= estimate.cost_usd <= 1.6 * actual_cost
+
+
+def test_read_only_runs_are_estimated_as_read_only_sessions(registry, tmp_path):
+    from sati.claude_code import ClaudeCodeExecutor
+
+    orchestrator = MasterOrchestrator(
+        registry, HeuristicAnalyzer(registry), ClaudeCodeExecutor(tmp_path, allow_edits=True),
+        ApprovalGate(OperatingMode.REVIEW, DenyAllApprover()))
+    change = orchestrator.estimate(orchestrator.plan(REMOVE))
+    question = orchestrator.estimate(orchestrator.plan("Explain how NoteStore.search works"))
+    per_change = change.tokens / len(change.per_agent)
+    per_question = question.tokens / len(question.per_agent)
+    assert per_question < per_change / 2

@@ -31,6 +31,7 @@ from sati.contract import (
     parse_analysis,
     parse_result,
 )
+from sati.budget import SessionOverhead
 from sati.executors import AgentTask, ExecutionError
 from sati.models import EDIT_PHASES, ExecutionResult, TaskAnalysis
 from sati.prompts import agent_system_prompt, agent_user_prompt
@@ -120,9 +121,12 @@ class ClaudeCodeExecutor:
     """
 
     name = "claude-code"
-    # Measured in audit round 1: each lean session adds ~3.7K input tokens (p90 4.1K)
-    # beyond the prompt itself. Added to estimates so budgets are realistic.
-    session_overhead_tokens = 4_000
+    # Input a session adds beyond the prompt, cache included. Audit round 1 measured
+    # ~4K for lean read-only sessions, but the live runs of 2026-12-04 measured ~16K
+    # per read-only call and ~51K (median) per editing call, which reads, edits and
+    # re-reads files over many tool turns. The estimate was 4.3x too low.
+    read_only_overhead = SessionOverhead(cache_read=9_000, cache_write=3_000)
+    edit_overhead = SessionOverhead(cache_read=33_000, cache_write=12_000)
 
     def __init__(self, project_root: Path | None = None, *, allow_edits: bool = False,
                  timeout: int = DEFAULT_TIMEOUT_SECONDS, max_turns: int = DEFAULT_MAX_TURNS,
