@@ -64,6 +64,7 @@ class RunSession:
     lessons_shown: set[str] = field(default_factory=set)  # names, for lesson stats
     applied_by: dict[str, int] = field(default_factory=dict)  # agent -> files applied
     unmatched_expertise: list[str] = field(default_factory=list)
+    superseded: list[AgentRun] = field(default_factory=list)  # earlier, replaced attempts
     fallbacks_used: set[str] = field(default_factory=set)  # agents already replaced once
     paused: str = ""
     current: Stage | None = None  # the stage being executed, for checkpoints
@@ -153,6 +154,7 @@ def encode_session(s: RunSession) -> dict[str, Any]:
         "unmet_criteria": s.unmet_criteria, "open_findings": s.open_findings,
         "lessons_shown": sorted(s.lessons_shown), "applied_by": s.applied_by,
         "unmatched_expertise": s.unmatched_expertise,
+        "superseded": [_encode_run(r) for r in s.superseded],
         "fallbacks_used": sorted(s.fallbacks_used),
         "paused": s.paused,
     }
@@ -187,6 +189,7 @@ def decode_session(data: dict[str, Any], registry: AgentRegistry) -> RunSession:
         lessons_shown=set(data.get("lessons_shown", ())),
         applied_by=dict(data.get("applied_by", {})),
         unmatched_expertise=list(data.get("unmatched_expertise", ())),
+        superseded=[_decode_run(r) for r in data.get("superseded", ())],
         fallbacks_used=set(data["fallbacks_used"]), paused=data["paused"],
     )
 

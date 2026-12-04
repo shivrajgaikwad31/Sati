@@ -658,6 +658,10 @@ class MasterOrchestrator(VerificationMixin):
     def _set(self, session: RunSession, run: AgentRun, state: AgentState, note: str,
              **kwargs: object) -> AgentRun:
         new_run = transition(run, state, **kwargs)
+        earlier = session.runs.get(run.agent_id)
+        if (earlier is not None and earlier is not run and run.state == S.INACTIVE
+                and (earlier.result is not None or earlier.error)):
+            session.superseded.append(earlier)  # a fresh re-run replaces a finished one
         session.runs[run.agent_id] = new_run
         event = f"[{state.value}] {run.agent_id}: {note}"
         session.events.append(event)
@@ -703,6 +707,7 @@ class MasterOrchestrator(VerificationMixin):
             added=tuple(sel.agent_id for sel in session.added),
             applied_by=tuple(session.applied_by.items()),
             unmatched_expertise=tuple(dict.fromkeys(session.unmatched_expertise)),
+            superseded=tuple(session.superseded),
             pending_approvals=self._approval.pending,
             paused=session.paused,
         )

@@ -240,6 +240,9 @@ class OrchestrationReport:
     added: tuple[str, ...] = ()
     applied_by: tuple[tuple[str, int], ...] = ()
     unmatched_expertise: tuple[str, ...] = ()
+    # Earlier attempts replaced by a re-run (a re-check, fix round or resume), kept so
+    # a stale or wrong first verdict can still be traced.
+    superseded: tuple[AgentRun, ...] = ()
 
     @property
     def succeeded(self) -> bool:

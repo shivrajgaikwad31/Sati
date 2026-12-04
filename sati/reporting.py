@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sati.models import OrchestrationReport
+from sati.models import AgentRun, OrchestrationReport
 from sati.usage import usage_rows
 
 
@@ -16,6 +16,15 @@ def report_status(report: OrchestrationReport) -> str:
     if report.pending_approvals:
         return "NEEDS_APPROVAL"
     return "INCOMPLETE"
+
+
+def _superseded_row(run: AgentRun) -> dict:
+    result = run.result
+    return {"agent_id": run.agent_id, "state": run.state.value, "attempts": run.attempts,
+            "summary": result.summary if result else (run.error or ""),
+            "unmet_criteria": [c.criterion for c in result.criteria_results if not c.met]
+            if result else [],
+            "findings": [f.describe() for f in result.findings] if result else []}
 
 
 def report_summary(report: OrchestrationReport) -> dict:
@@ -33,6 +42,7 @@ def report_summary(report: OrchestrationReport) -> dict:
         "open_findings": list(report.open_findings),
         "usage": usage_rows(report),
         "unmatched_expertise": list(report.unmatched_expertise),
+        "superseded": [_superseded_row(r) for r in report.superseded],
         "escalations": list(report.escalations),
         "pending_approvals": [{"agent_id": a, "action": act}
                               for a, act in report.pending_approvals],

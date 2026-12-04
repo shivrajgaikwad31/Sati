@@ -160,3 +160,44 @@ def test_read_only_runs_are_estimated_as_read_only_sessions(registry, tmp_path):
     per_change = change.tokens / len(change.per_agent)
     per_question = question.tokens / len(question.per_agent)
     assert per_question < per_change / 2
+
+
+# ------------------------------------ earlier attempts stay on the record
+def test_a_re_check_keeps_the_earlier_review_on_the_record(registry, tmp_path):
+    # Live run 20261204-121023-8b40: the re-check replaced the first review, so its
+    # two unmet criteria and its high finding could no longer be traced.
+    from sati.models import CriterionResult, Finding
+    from sati.reporting import report_summary
+    from sati.session import decode_session, encode_session  # noqa: F401
+
+    verdicts = iter([False, True])
+
+    def review(task):
+        met = next(verdicts)
+        return ExecutionResult("reviewed", "review", criteria_results=tuple(
+            CriterionResult(c, met, "notes.py") for c in task.criteria), findings=() if met
+            else (Finding("high", "notes.py", 3, "remove() is missing", "add it"),))
+
+    script = {"python-developer": ExecutionResult(
+                  "done", "ok", changes=(FileChange("notes.py", "added", b"x", None),)),
+              "build-error-resolver": ExecutionResult(
+                  "fixed", "ok", changes=(FileChange("fix.py", "added", b"y", None),)),
+              "code-review-agent": review}
+    state = tmp_path / "state"
+    services = PlatformServices.create(project_root=tmp_path / "p", state_dir=state,
+                                       backoff_base=0.0, use_cache=False)
+    (tmp_path / "p").mkdir()
+    report = MasterOrchestrator(registry, HeuristicAnalyzer(registry), Editing(script),
+                                ApprovalGate(OperatingMode.REVIEW, DenyAllApprover()),
+                                services=services).run(FIX)
+    assert report.succeeded
+    (earlier,) = [r for r in report.superseded if r.agent_id == "code-review-agent"]
+    assert not all(c.met for c in earlier.result.criteria_results)
+
+    summary = report_summary(report)
+    (row,) = [r for r in summary["superseded"] if r["agent_id"] == "code-review-agent"]
+    assert row["unmet_criteria"] and "remove() is missing" in row["findings"][0]
+
+    from sati.journal import RunJournal
+    checkpoint = RunJournal(state).load_checkpoint(report.run_id)
+    assert decode_session(checkpoint, registry).superseded[0].agent_id == "code-review-agent"
