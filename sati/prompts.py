@@ -22,7 +22,15 @@ from sati.standards import CODE_QUALITY_STANDARD, NON_CODE_ROLES
 #    are told they cannot run tests and which agent owns the tests in the run; every
 #    agent without its own remit gets its domain's default remit; approved lessons
 #    are shown up front.
-PROMPT_VERSION = "9"
+# 10: the verifier must cite at least one file for every criterion.
+PROMPT_VERSION = "10"
+
+# Live runs 20261204-121023-8b40 and -121843-71c3: the quality-gate criteria came back
+# with no file cited in both runs, so their evidence could not be checked.
+CRITERIA_HEADING = (
+    "Acceptance criteria to verify. Report each in criteria_results; its evidence must "
+    "name at least one file, and the function or test where relevant. This includes the "
+    "code quality, robustness and completeness criteria: cite the file you judged.")
 
 CHANGED_FILES_HEADING = ("Files changed in this run (verified by the Master; read these "
                          "before judging the work):")
@@ -116,7 +124,7 @@ def agent_user_prompt(task: AgentTask) -> str:
     if task.test_ownership:
         parts.append(task.test_ownership)
     if task.criteria:
-        parts.append("Acceptance criteria to verify (report each in criteria_results):\n"
+        parts.append(CRITERIA_HEADING + "\n"
                      + "\n".join(f"{n}. {c}" for n, c in enumerate(task.criteria, start=1)))
     if task.lessons:
         parts.append(LESSONS_HEADING + "\n" + "\n".join(f"- {a}" for a in task.lessons))

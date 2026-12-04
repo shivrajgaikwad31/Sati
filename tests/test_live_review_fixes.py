@@ -91,3 +91,31 @@ def test_verifier_sees_the_tests_written_in_its_phase(registry, tmp_path):
                        services=services).run(FIX)
     (review,) = [t for t in executor.tasks if t.spec.agent_id == "code-review-agent"]
     assert "tests/test_notes.py" in review.changed_files
+
+
+# ------------------------------------- re-run 20261204-121843-71c3 findings
+GLOB_EVIDENCE = ("The nine test_remove_* tests cover every case. test_add_and_list and the "
+                 "search and count_by_tag tests are untouched.")  # verbatim
+
+
+def test_a_wildcard_test_reference_matches_any_test_with_that_prefix(tmp_path):
+    from sati.evidence import ProjectEvidence, cited_test_names
+
+    assert cited_test_names("the test_remove_* tests") == ("test_remove_*",)
+    (tmp_path / "test_notes.py").write_text(
+        "def test_add_and_list():\n    pass\n\n\ndef test_remove_returns_none():\n    pass\n",
+        encoding="utf-8")
+    project = ProjectEvidence(tmp_path)
+    assert project.missing(GLOB_EVIDENCE) == ()
+    assert project.missing("the test_delete_* tests") == ("test_delete_*",)
+    assert project.missing("test_remove_ passes") == ("test_remove_",)  # no '*': exact name
+
+
+def test_verifier_is_asked_to_cite_a_file_for_every_criterion(registry):
+    from sati.executors import AgentTask
+    from sati.prompts import agent_user_prompt
+
+    task = AgentTask(registry.get("code-review-agent"), "r", "o", (), (), "m",
+                     criteria=("Robustness: errors are handled explicitly.",))
+    prompt = agent_user_prompt(task)
+    assert "at least one file" in prompt and "quality" in prompt

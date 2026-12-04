@@ -24,7 +24,9 @@ PATH_PATTERN = re.compile(
     r"(?![\w-])", re.IGNORECASE)
 # "Node.js", "Vue.js": capitalised bare names ending .js are products, not files.
 PRODUCT_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*\.js$")
-TEST_NAME_PATTERN = re.compile(r"\btest_\w+")
+# A trailing "*" is a wildcard: "the nine test_remove_* tests" (live re-run
+# 20261204-121843-71c3) names every test starting with test_remove_.
+TEST_NAME_PATTERN = re.compile(r"\btest_\w+\*?")
 # Live run 20261204-121023-8b40: "I wrote no tests", "I changed nothing" and a
 # reviewer's "it deletes the first match" were read as claims. A claim is now a
 # past-tense change verb, not passive ("was added" is someone else's work), in a
@@ -119,9 +121,16 @@ class ProjectEvidence:
     def missing(self, evidence: str) -> tuple[str, ...]:
         """Cited files and test names that do not exist in the project."""
         files = [p for p in cited_paths(evidence) if not resolves(p, self.files)]
-        tests = [t for t in cited_test_names(evidence)
-                 if not re.search(rf"\b{re.escape(t)}\b", self._tests())]
+        tests = [t for t in cited_test_names(evidence) if not self._has_test(t)]
         return tuple(files + tests)
+
+    def _has_test(self, name: str) -> bool:
+        """An exact test name, or with a trailing "*" any test starting with it."""
+        if name.endswith("*"):
+            pattern = rf"\b{re.escape(name[:-1])}\w*"
+        else:
+            pattern = rf"\b{re.escape(name)}\b"
+        return re.search(pattern, self._tests()) is not None
 
     @staticmethod
     def cites_anything(evidence: str) -> bool:
