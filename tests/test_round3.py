@@ -257,11 +257,14 @@ def test_run_deadline_stops_new_stages_and_resume_finishes(registry, tmp_path):
 
 
 def test_pause_stops_retries_of_other_agents_in_the_batch(registry):
+    # The verifier now runs alone after its phase, so this uses a request whose
+    # VERIFY batch still holds two agents side by side.
     limit = "x: Claude Code reported error: You've hit your limit"
     executor = Calls({"unit-testing-agent": fail_then([limit]),
-                      "code-review-agent": fail_then(["x: output did not match the schema"])})
-    report = orchestrator(registry, executor).run(FIX)
-    assert report.paused and len(executor.ran("code-review-agent")) == 1
+                      "api-security-agent": fail_then(["x: output did not match the schema"])})
+    report = orchestrator(registry, executor).run("Add a GraphQL endpoint for notes with auth")
+    assert report.paused and len(executor.ran("api-security-agent")) == 1
+    assert not executor.ran("code-review-agent")  # the pause also stops later stages
 
 
 def test_resumed_agent_gets_fresh_retry_bookkeeping(registry, tmp_path):

@@ -1,0 +1,93 @@
+"""Fixes from the live agent-review run (20261204-121023-8b40).
+
+That run ended SUCCESS, but three of its six escalations were false alarms from
+the claim checks, and the criteria verifier ran in parallel with the testing
+agent, judged the work before the tests existed and started a fix round that
+had nothing to fix.
+"""
+
+import pytest
+
+from sati.analyzer import HeuristicAnalyzer
+from sati.approval import ApprovalGate, DenyAllApprover
+from sati.evidence import claims_change, claims_tests, unbacked_change_claims
+from sati.executors import DryRunExecutor
+from sati.models import ExecutionResult, FileChange, OperatingMode, Phase
+from sati.orchestrator import MasterOrchestrator
+from sati.registry import AgentRegistry
+from sati.services import PlatformServices
+
+FIX = "Add a count_by_tag() method to NoteStore in notes.py. Add a unit test."
+
+
+@pytest.fixture(scope="module")
+def registry():
+    return AgentRegistry.default()
+
+
+# ------------------------------------------------------------ false alarms
+@pytest.mark.parametrize("summary", [
+    # Verbatim from the live run.
+    "Added NoteStore.remove(title) to notes.py. I wrote no tests, as instructed.",
+    "The earlier reports were out of date. I changed nothing and ran nothing.",
+    "notes.py remove() is correct: it deletes the first exact match, returns None and "
+    "raises KeyError(title).",
+    # Passive voice describes another agent's work.
+    "remove() was added to notes.py and the tests were updated.",
+])
+def test_negated_descriptive_or_passive_wording_is_not_a_claim(summary):
+    assert not claims_tests(summary)
+    assert unbacked_change_claims(summary, ["notes.py"]) == ()
+
+
+def test_descriptions_without_changes_do_not_count_as_claims():
+    assert not claims_change("I changed nothing and ran nothing.")
+    assert not claims_change("It deletes the first exact match and returns None.")
+
+
+def test_real_claims_are_still_caught():
+    assert claims_change("Implemented count_by_tag.")
+    assert claims_tests("Added 11 pytest tests for NoteStore.remove to test_notes.py.")
+    assert unbacked_change_claims(
+        "Added count_by_tag to notes.py and updated store.py.", ["notes.py"]) == ("store.py",)
+    # A negated clause next to a real claim does not hide the claim.
+    assert unbacked_change_claims("Added remove to notes.py and changed nothing else.",
+                                  []) == ("notes.py",)
+
+
+# -------------------------------------------------- verifier runs last
+def test_criteria_verifier_gets_its_own_stage_after_the_other_checks(registry):
+    plan = MasterOrchestrator(registry, HeuristicAnalyzer(registry), DryRunExecutor(),
+                              ApprovalGate(OperatingMode.REVIEW, DenyAllApprover())).plan(FIX)
+    verify = [s.agent_ids for s in plan.stages if s.phase == Phase.VERIFY]
+    assert verify[-1] == ("code-review-agent",)
+    assert "unit-testing-agent" in verify[0]
+
+
+class Editing(DryRunExecutor):
+    edits_enabled = True
+
+    def __init__(self, script):
+        super().__init__(script)
+        self.tasks = []
+
+    def execute(self, task):
+        self.tasks.append(task)
+        return super().execute(task)
+
+
+def test_verifier_sees_the_tests_written_in_its_phase(registry, tmp_path):
+    script = {
+        "python-developer": ExecutionResult("done", "ok",
+                                            changes=(FileChange("notes.py", "added", b"x", None),)),
+        "unit-testing-agent": ExecutionResult("tests", "ok", changes=(
+            FileChange("tests/test_notes.py", "added", b"def test_x(): pass\n", None),)),
+    }
+    executor = Editing(script)
+    services = PlatformServices.create(project_root=tmp_path, backoff_base=0.0,
+                                       use_cache=False)
+    MasterOrchestrator(registry, HeuristicAnalyzer(registry), executor,
+                       ApprovalGate(OperatingMode.REVIEW, DenyAllApprover()),
+                       services=services).run(FIX)
+    (review,) = [t for t in executor.tasks if t.spec.agent_id == "code-review-agent"]
+    assert "tests/test_notes.py" in review.changed_files

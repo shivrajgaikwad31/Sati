@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from sati.models import ActivationPlan, Phase, Stage, TaskAnalysis
+from sati.policy import CRITERIA_VERIFIER
 from sati.registry import AgentRegistry
 
 
@@ -24,9 +25,12 @@ def build_plan(
 
     stages: list[Stage] = []
     for phase in sorted(by_phase):
-        ids = by_phase[phase]
+        ids = [a for a in by_phase[phase] if a != CRITERIA_VERIFIER]
         for start in range(0, len(ids), max_parallel):
             stages.append(Stage(phase=phase, agent_ids=tuple(ids[start:start + max_parallel])))
+        if CRITERIA_VERIFIER in by_phase[phase]:
+            # Last in its phase: it judges the tests and fixes the others write.
+            stages.append(Stage(phase=phase, agent_ids=(CRITERIA_VERIFIER,)))
 
     return ActivationPlan(
         analysis=analysis,

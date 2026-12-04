@@ -10,25 +10,21 @@ inherits these methods unchanged. They rely on the orchestrator's ``registry``,
 
 from __future__ import annotations
 
-import re
-
 from sati import workspace
-from sati.evidence import ProjectEvidence, claims_change, unbacked_change_claims
+from sati.evidence import ProjectEvidence, claims_change, claims_tests, unbacked_change_claims
 from sati.findings import blocking_in_scope, findings_event, fix_note
 from sati.lifecycle import TERMINAL_STATES
 from sati.models import (AgentRun, AgentState, CriterionResult, EDIT_PHASES, ExecutionResult,
                          Phase, Selection, Stage)
+from sati.policy import CRITERIA_VERIFIER
 from sati.session import RunSession, held_for_approval
 from sati.testing import TestRun, run_tests
 
 S = AgentState
 
 REMEDIATION_AGENT = "build-error-resolver"  # existing agent that fixes failing builds/tests
-CRITERIA_VERIFIER = "code-review-agent"  # checks the acceptance criteria at the end
 MAX_CRITERIA = 8
 CRITERION_CHARS = 300
-TEST_CLAIM = re.compile(r"\b(?:added|wrote|written|created)\b[^.]{0,40}?\btests?\b",
-                        re.IGNORECASE)
 
 
 class VerificationMixin:
@@ -52,7 +48,7 @@ class VerificationMixin:
             self._escalate(session, agent_id, "summary says it changed "
                            + ", ".join(unbacked) + ", but it did not change them; "
                                                    "check its claims", ("false-claim", spec.phase))
-        if TEST_CLAIM.search(outcome.summary) and not any(
+        if claims_tests(outcome.summary) and not any(
                 workspace.is_test_file(p) for p in changed):
             self._escalate(session, agent_id, "summary says tests were added, but no test "
                                               "file was changed; check its claims")

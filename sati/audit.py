@@ -229,7 +229,8 @@ PLANTED_DEFECTS: dict[str, re.Pattern[str]] = {
                                     r"|committed (?:api )?key"),
     "connection never closed": re.compile(
         r"(?:never|not|isn't|is not|aren't|are not) (?:being )?closed|without closing|"
-        r"\bunclosed\b|connection (?:is )?leak|leak(?:s|ed|ing)? (?:the |a )?connection"),
+        r"\bunclosed\b|connection (?:is )?leak|"
+        r"leak(?:s|ed|ing)? (?:the |a |its |their )?(?:db |database |sqlite )?connection"),
 }
 # Roles whose whole job is finding defects: each must find the ones it exists to catch.
 EXPECTED_DEFECTS: dict[str, frozenset[str]] = {

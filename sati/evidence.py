@@ -25,11 +25,20 @@ PATH_PATTERN = re.compile(
 # "Node.js", "Vue.js": capitalised bare names ending .js are products, not files.
 PRODUCT_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*\.js$")
 TEST_NAME_PATTERN = re.compile(r"\btest_\w+")
+# Live run 20261204-121023-8b40: "I wrote no tests", "I changed nothing" and a
+# reviewer's "it deletes the first match" were read as claims. A claim is now a
+# past-tense change verb, not passive ("was added" is someone else's work), in a
+# clause with no negation.
 CHANGE_CLAIM = re.compile(
-    r"\b(?:add(?:ed|s)?|creat(?:ed|es?)|updat(?:ed|es?)|modif(?:ied|ies|y)|chang(?:ed|es?)|"
-    r"edit(?:ed|s)?|wr(?:ote|ites?)|implement(?:ed|s)?|fix(?:ed|es)?|refactor(?:ed|s)?|"
-    r"remov(?:ed|es?)|delet(?:ed|es?)|renam(?:ed|es?))\b", re.IGNORECASE)
-SENTENCE_BREAK = re.compile(r"(?<=[.;!?])\s+|\n+")
+    r"\b(?:added|created|updated|modified|changed|edited|wrote|written|implemented|fixed|"
+    r"refactored|removed|deleted|renamed|replaced|moved)\b", re.IGNORECASE)
+TEST_CLAIM = re.compile(r"\b(?:added|wrote|written|created)\b[^.]{0,40}?\btests?\b",
+                        re.IGNORECASE)
+PASSIVE_BEFORE = re.compile(r"\b(?:was|were|been|is|are|be|being|got)(?:\s+\w+ly)?\s*$",
+                            re.IGNORECASE)
+NEGATION = re.compile(r"\b(?:no|not|nothing|none|never|neither|nor|without)\b|n't\b",
+                      re.IGNORECASE)
+CLAUSE_BREAK = re.compile(r"(?<=[.;:!?,])\s+|\n+|\s+(?:and|but)\s+", re.IGNORECASE)
 MAX_TEST_FILE_BYTES = 500_000
 
 
@@ -55,18 +64,33 @@ def resolves(cited: str, known: Iterable[str]) -> bool:
     return any(_same_file(cited, path) for path in known)
 
 
+def _is_claim(clause: str) -> bool:
+    if NEGATION.search(clause):
+        return False
+    return any(not PASSIVE_BEFORE.search(clause[:m.start()])
+               for m in CHANGE_CLAIM.finditer(clause))
+
+
+def claim_clauses(summary: str) -> list[str]:
+    """The clauses of ``summary`` in which the agent says it changed something."""
+    return [c for c in CLAUSE_BREAK.split(summary) if c and _is_claim(c)]
+
+
 def unbacked_change_claims(summary: str, changed: Iterable[str]) -> tuple[str, ...]:
-    """Files a summary says were changed (in a sentence with a change verb) that were not."""
+    """Files a summary says the agent changed that it did not change."""
     changed = [normalise_path(p) for p in changed]
     unbacked: list[str] = []
-    for sentence in SENTENCE_BREAK.split(summary):
-        if CHANGE_CLAIM.search(sentence):
-            unbacked += [p for p in cited_paths(sentence) if not resolves(p, changed)]
+    for clause in claim_clauses(summary):
+        unbacked += [p for p in cited_paths(clause) if not resolves(p, changed)]
     return tuple(dict.fromkeys(unbacked))
 
 
 def claims_change(summary: str) -> bool:
-    return bool(CHANGE_CLAIM.search(summary))
+    return bool(claim_clauses(summary))
+
+
+def claims_tests(summary: str) -> bool:
+    return any(TEST_CLAIM.search(clause) for clause in claim_clauses(summary))
 
 
 class ProjectEvidence:

@@ -276,6 +276,17 @@ def test_keywords_match_at_word_starts_only(registry):
     assert tags["domain_expectations"]
 
 
+@pytest.mark.parametrize("wording", [
+    "search_notes leaks its connection",  # verbatim, live audit of unit-testing-agent
+    "get_connection leaks the database connection",
+    "the connection is never closed",
+])
+def test_connection_leak_wordings_are_recognised(wording):
+    from sati.audit import defects_found
+
+    assert "connection never closed" in defects_found(wording)
+
+
 def test_audit_records_prompt_version_and_defects(registry):
     from sati.prompts import PROMPT_VERSION
 
