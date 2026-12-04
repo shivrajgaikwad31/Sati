@@ -41,6 +41,7 @@ Every roadmap item in §13 was implemented on 2026-12-01. The analysis below is 
 | P3.4 Generalist fallback | `orchestrator._fall_back` | `test_round3.py` |
 | P3.5 Run deadline | `--max-run-minutes` | `test_round3.py` |
 | P3.6 Overlap corrections | `analyzer.UNCAPPED_AGENTS`; 2 trigger fixes found by the golden suite | golden suite |
+| §16 Code quality standard (2026-12-02) | `standards.py`: `CODE_QUALITY_STANDARD` in the system prompt of every agent in an edit phase (156 of 202; only 25 had a remit before), `PROMPT_VERSION` 6. `QUALITY_GATE_CRITERIA` (conventions, robustness, completeness) are checked by `code-review-agent` once a BUILD agent has completed; an unmet one goes through the existing fix-and-re-check round and keeps the run from SUCCESS. A verifier that skips criteria is now escalated. After a test-fix round the verifier re-checks whenever it has criteria (before, only when an analyst had written some), so code from a fix round also passes the gate. | `test_round3.py`; 280 passed, 1 skipped. Live 2026-12-04 (`live/s16_quality*`, run `20261204-111138-0a89`): SUCCESS, `[CRITERIA] 7 checked: all met` (4 requirements + 3 gate, each with evidence), Master tests passed. The verifier renamed criteria in its report, which is why skipped criteria are detected by count, not text. |
 
 Unit test results: **270 passed, 1 skipped** (was 186 passed). Coverage was 94% before the review fixes below.
 

@@ -148,6 +148,18 @@ def test_release_role_in_a_build_domain_gets_a_release_task(registry):
     assert not validate(builder, "Mobile plan.", readiness)["domain_expectations"]
 
 
+def test_report_role_in_quality_gets_a_report_task(registry):
+    # Round-3 finding: bug-reporter was told to "produce the tests" like every quality
+    # agent, did so, and failed the role check for not writing a bug report.
+    from sati.audit import build_request
+
+    for agent in ("bug-reporter", "qa-analyst", "test-coverage-analyst"):
+        request = build_request(registry.get(agent)).lower()
+        assert "report" in request and "do not write test code" in request
+    # Test-writing roles keep the test task.
+    assert "produce the tests" in build_request(registry.get("unit-testing-agent")).lower()
+
+
 def test_retest_reruns_only_the_named_agents(registry):
     from sati.audit import pending
 

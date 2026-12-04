@@ -32,7 +32,7 @@ from sati.contract import (
     parse_result,
 )
 from sati.executors import AgentTask, ExecutionError
-from sati.models import ExecutionResult, Phase, TaskAnalysis
+from sati.models import EDIT_PHASES, ExecutionResult, TaskAnalysis
 from sati.prompts import agent_system_prompt, agent_user_prompt
 from sati.registry import AgentRegistry
 
@@ -43,7 +43,6 @@ LEAN_FLAGS = ("--no-session-persistence", "--setting-sources", "project",
               "--disable-slash-commands")
 READ_ONLY_TOOLS = "Read,Grep,Glob"
 EDIT_TOOLS = "Read,Grep,Glob,Edit,Write"
-EDIT_PHASES = frozenset({Phase.BUILD, Phase.VERIFY, Phase.RELEASE})
 ANALYZER_MODEL = "claude-opus-5-5"
 DEFAULT_TIMEOUT_SECONDS = 900
 DEFAULT_MAX_TURNS = 12

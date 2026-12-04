@@ -1,0 +1,39 @@
+batch 1: 20 agents (requirements-analyst .. integration-testing-agent)
+  OPERATIONAL            requirements-analyst
+  OPERATIONAL            stakeholder-liaison
+  OPERATIONAL            user-story-writer
+  OPERATIONAL            acceptance-criteria-author
+  PARTIALLY OPERATIONAL  documentation-researcher
+  OPERATIONAL            software-architect
+  OPERATIONAL            database-architect
+  OPERATIONAL            api-designer
+  OPERATIONAL            ux-writer
+  OPERATIONAL            frontend-developer
+  OPERATIONAL            backend-developer
+  OPERATIONAL            python-developer
+  OPERATIONAL            full-stack-developer
+  OPERATIONAL            feature-implementer
+  OPERATIONAL            api-security-agent
+  OPERATIONAL            appsec-reviewer
+  OPERATIONAL            secrets-manager
+  OPERATIONAL            qa-manager
+  BLOCKED                unit-testing-agent
+  BLOCKED                integration-testing-agent
+usage limit or missing CLI detected: stopping; rerun later to resume
+OVERALL  ████████████████████████████████████████ 200/202   99%
+         BLOCKED: 2  OPERATIONAL: 199  PARTIALLY OPERATIONAL: 1
+
+product            ████████████ 20/20
+architecture       ████████████ 14/14
+design             ████████████ 12/12
+frontend           ████████████ 13/13
+backend            ████████████ 17/17
+data               ████████████ 14/14
+mobile             ████████████ 12/12
+ai                 ████████████ 15/15
+security           ████████████ 12/12
+quality            ███████████░ 20/22
+devops             ████████████ 24/24
+code-quality       ████████████ 14/14
+docs-and-delivery  ████████████ 13/13
+exit=0

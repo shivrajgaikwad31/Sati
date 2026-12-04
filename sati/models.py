@@ -31,6 +31,10 @@ class Phase(int, Enum):
     RELEASE = 5
 
 
+# Phases whose agents may write code: implementation, tests, build and CI config.
+EDIT_PHASES = frozenset({Phase.BUILD, Phase.VERIFY, Phase.RELEASE})
+
+
 class ModelTier(str, Enum):
     """How much reasoning an agent's work needs; mapped to an LLM model."""
 

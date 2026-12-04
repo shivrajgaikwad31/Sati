@@ -1,7 +1,7 @@
 """Agent prompt construction, shared by real executors, estimators and the cache.
 
-The specialist system prompt is unchanged from the original executor; the only
-addition is a short output-discipline rule so findings stay concise.
+The specialist system prompt carries the agent's remit, the code quality
+standard for agents that can write code, and an output-discipline rule.
 """
 
 from __future__ import annotations
@@ -9,12 +9,15 @@ from __future__ import annotations
 import platform
 
 from sati.executors import AgentTask
-from sati.models import AgentSpec, Phase
+from sati.models import EDIT_PHASES, AgentSpec, Phase
 from sati.remits import remit_for
+from sati.standards import CODE_QUALITY_STANDARD, NON_CODE_ROLES
 
 # Bump when prompt wording changes: it is part of every cache key.
 # 5: remits, handover, acceptance criteria, read-only wording (round 3).
-PROMPT_VERSION = "5"
+# 6: code quality standard for every code-writing agent (section 16).
+# 7: report and documentation roles no longer get the code quality standard.
+PROMPT_VERSION = "7"
 
 # wf2 live rerun 2: generated tests left SQLite connections open, which only fails on
 # Windows (an open file cannot be deleted). Agents now know where the tests run.
@@ -54,6 +57,8 @@ READ_ONLY_PERMISSION = "Read-only: read and search files; do not edit anything."
 def agent_system_prompt(spec: AgentSpec) -> str:
     remit = remit_for(spec.agent_id)
     standards = f" Working standards: {remit}" if remit else ""
+    if spec.phase in EDIT_PHASES and spec.agent_id not in NON_CODE_ROLES:
+        standards += f" {CODE_QUALITY_STANDARD}"
     return (
         f"You are the {spec.name}, one specialist in a team coordinated by a Master "
         f"Orchestrator. Your remit: {spec.description}.{standards} Do only your part. "

@@ -481,3 +481,65 @@ def test_cli_pending_approval_resume_history_and_lessons(tmp_path, capsys):
     assert main(["lessons", "--state-dir", str(state)]) == 0
     assert "unexpected-success" in capsys.readouterr().out
     assert main(["resume", "missing-run", "--state-dir", str(state)]) == 2
+
+
+# ------------------------------------------- code quality standard (section 16)
+def test_every_code_writing_agent_gets_the_quality_standard(registry):
+    from sati.standards import CODE_QUALITY_STANDARD
+    for agent_id in ("python-developer", "unit-testing-agent", "docker-agent"):
+        assert CODE_QUALITY_STANDARD in agent_system_prompt(registry.get(agent_id))
+    for agent_id in ("requirements-analyst", "software-architect"):
+        assert CODE_QUALITY_STANDARD not in agent_system_prompt(registry.get(agent_id))
+
+
+def test_report_and_docs_roles_in_edit_phases_skip_the_quality_standard(registry):
+    # The standard says "cover new behaviour ... with tests"; verdict and document
+    # roles in VERIFY or RELEASE should not be steered into writing code.
+    from sati.models import EDIT_PHASES
+    from sati.standards import CODE_QUALITY_STANDARD, NON_CODE_ROLES
+    for agent_id in ("bug-reporter", "qa-analyst", "user-manual-writer", "changelog-writer"):
+        assert CODE_QUALITY_STANDARD not in agent_system_prompt(registry.get(agent_id))
+    for agent_id in ("code-review-agent", "code-commenter", "e2e-testing-agent"):
+        assert CODE_QUALITY_STANDARD in agent_system_prompt(registry.get(agent_id))
+    for agent_id in NON_CODE_ROLES:  # no stale or pointless entries
+        assert registry.get(agent_id).phase in EDIT_PHASES
+
+
+def test_verifier_checks_the_quality_gate_after_a_build(registry):
+    from sati.standards import QUALITY_GATE_CRITERIA
+    executor = Calls()
+    orchestrator(registry, executor).run(FIX)
+    (review,) = executor.ran("code-review-agent")
+    assert "fulfils the request" in review.criteria[0]
+    assert review.criteria[1:] == QUALITY_GATE_CRITERIA
+
+
+def test_unmet_quality_gate_triggers_a_fix_and_a_re_check(registry, tmp_path):
+    executor = EditingCalls(_criteria_script([(True, True, True, False, True),
+                                              (True, True, True, True, True)]))
+    report = orchestrator(registry, executor, root=tmp_path).run(FIX)
+    resolver = executor.ran("build-error-resolver")[0]
+    assert any("Robustness" in text for _, text in resolver.upstream)
+    assert len(executor.ran("code-review-agent")) == 2
+    assert report.unmet_criteria == () and report.succeeded
+
+
+def test_criteria_the_verifier_skipped_are_escalated(registry, tmp_path):
+    executor = EditingCalls(_criteria_script([(True, True)]))
+    report = orchestrator(registry, executor, root=tmp_path).run(FIX)
+    assert any("did not report on 3 of 5" in e for e in report.escalations)
+
+
+def test_test_fix_re_checks_the_quality_gate_without_analyst_criteria(registry, tmp_path):
+    from sati.standards import QUALITY_GATE_CRITERIA
+    root = tmp_path / "p"
+    root.mkdir()
+    check = (f"{PY} -c \"import pathlib,sys; "
+             f"sys.exit(0 if pathlib.Path('fix.py').exists() else 1)\"")
+    script = _criteria_script([(True,) * 4, (True,) * 4])
+    script["requirements-analyst"] = ExecutionResult("requirements", "spec")  # no criteria
+    executor = EditingCalls(script)
+    report = orchestrator(registry, executor, root=root, test_command=check).run(FIX)
+    reviews = executor.ran("code-review-agent")
+    assert len(reviews) == 2 and reviews[1].criteria[1:] == QUALITY_GATE_CRITERIA
+    assert report.succeeded

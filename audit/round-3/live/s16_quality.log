@@ -1,0 +1,158 @@
+Objective:     Add a search(text) method to NoteStore in notes.py that returns the notes whose title or body contains text, ignoring case. Add unit tests.
+Complexity:    low
+Technologies:  python
+Analyzer:      heuristic
+Activated:     5 of 202 agents (197 stay INACTIVE)
+
+Stage 1 - DISCOVERY (single)
+  - Requirements Analyst [standard]: matched: add
+
+Stage 2 - BUILD (parallel)
+  - Python Developer [standard]: matched: python
+  - Search Engineer [standard]: matched: search
+
+Stage 3 - VERIFY (parallel)
+  - Unit Testing Agent [standard]: matched: testing, tests, unit-tests
+  - Code Review Agent [standard]: every code change is reviewed
+
+Estimate:      ~45,186 tokens, ~$0.2504 (budget 2,000,000)
+  requirements-analyst                 claude-sonnet-5-5    ~8,585
+  python-developer                     claude-sonnet-5-5    ~8,973
+  search-engineer                      claude-sonnet-5-5    ~8,902
+  unit-testing-agent                   claude-sonnet-5-5    ~9,355
+  code-review-agent                    claude-sonnet-5-5    ~9,371
+
+Execution log
+  [SELECTED] requirements-analyst: selected by Master Agent
+  [SELECTED] python-developer: selected by Master Agent
+  [SELECTED] search-engineer: selected by Master Agent
+  [SELECTED] unit-testing-agent: selected by Master Agent
+  [SELECTED] code-review-agent: selected by Master Agent
+  [QUEUED] requirements-analyst: dependencies satisfied
+  [ACTIVE] requirements-analyst: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] requirements-analyst: validating output
+  [COMPLETED] requirements-analyst: output accepted
+  [QUEUED] python-developer: dependencies satisfied
+  [QUEUED] search-engineer: dependencies satisfied
+  [ACTIVE] python-developer: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] search-engineer: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] python-developer: validating output
+  [APPLIED] python-developer: 2 file(s): notes.py, test_notes.py
+  [COMPLETED] python-developer: output accepted
+  [REVIEW] search-engineer: validating output
+  [FAILED] search-engineer: edit conflict on notes.py, test_notes.py
+  [QUEUED] search-engineer: retrying failed task after 0.5s backoff
+  [ACTIVE] search-engineer: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] search-engineer: validating output
+  [COMPLETED] search-engineer: output accepted
+  [QUEUED] unit-testing-agent: dependencies satisfied
+  [QUEUED] code-review-agent: dependencies satisfied
+  [ACTIVE] unit-testing-agent: executing on claude-sonnet-5-5 (tier standard)
+  [ACTIVE] code-review-agent: executing on claude-sonnet-5-5 (tier standard)
+  [REVIEW] unit-testing-agent: validating output
+  [COMPLETED] unit-testing-agent: output accepted
+  [REVIEW] code-review-agent: validating output
+  [APPLIED] code-review-agent: 1 file(s): test_notes.py
+  [COMPLETED] code-review-agent: output accepted
+  [CRITERIA] 7 checked: all met
+  [TESTS] python -m pytest -q -p no:cacheprovider: passed in 1.3s
+
+Results
+  COMPLETED requirements-analyst (attempts 1): Read notes.py and test_notes.py (pytest-style functions, no fixtures, in-memory store, no files or DB). Requirements written below. Nothing edited. Open points (empty string, return order) are settled as assumptions.
+      REQUIREMENTS: NoteStore.search(text)
+
+Context: NoteStore (notes.py) keeps notes in self._notes (list[Note]). Note has title, body and tags. Existing tests in test_notes.py are plain pytest functions with the pattern `store = NoteStore(); store.add(...)`. all() returns a new list, so search should do the same.
+
+Functional requirements
+1. Add `NoteStore.search(self, text: str) -> list[Note]` in notes.py.
+2. A note matches if text occurs as a substring of note.title or of note.body, compared case-insensitively. Use casefold() or lower() on both sides.
+3. Tags are not searched.
+4. The result holds the stored Note objects, not copies. It is in insertion order, and each matching note appears once even if it matches in both title and body.
+5. The result is a new list. Mutating it must not change the store.
+6. No match, or an empty store, returns [].
+7. An empty string matches every note, because "" is a substring of any string. This follows from Python's `in` operator.
+8. Matching is plain substring matching, not regex or word-based. Characters such as ".", "*" and spaces are literal.
+9. A non-str argument (for example None) is not handled specially. It raises TypeError from the `in` operator or from lower().
+
+Unit tests to add to test_notes.py
+- Match in title only.
+- Match in body only.
+- Case-insensitivity in both directions: query "HELLO" finds "hello", and query "hello" finds "HELLO".
+- No match returns [].
+- Empty store returns [].
+- A note matching in both title and body appears once.
+- Several matches come back in insertion order.
+- Tags are not searched.
+- A regex metacharacter is treated literally: "a.c" does not match "abc".
+- Empty string returns all notes.
+- The result is a new list, and mutating it does not affect all().
+
+Assumptions
+- "Contains" means substring.
+- Case-insensitive means Unicode-aware casefold. Plain lower() is also acceptable.
+- Tags are excluded because the request says only title or body.
+- Empty query returns all notes.
+- Insertion order is kept.
+- No file or DB resources are involved, so the Windows file-closing concern does not apply.
+
+Out of scope: indexing, ranking, regex search, tag search, and changes to Note or the other methods.
+  COMPLETED python-developer (attempts 1): Added NoteStore.search(text) in notes.py and 10 pytest tests in test_notes.py. I couldn't run the tests, because I had no execution tool. Empty text returns all notes, which is the assumption from the requirements and is covered by a test. Matching uses casefold, so "STRASSE" matches "Straße".
+      notes.py: added `search(self, text: str) -> list[Note]`. It lowercases text with casefold(). A list comprehension over self._notes keeps notes where the needle is in title.casefold() or body.casefold(). It returns a new list in insertion order.
+
+test_notes.py: added tests for title match, body match, case-insensitive query and note, non-ASCII casefold, a note returned once when title and body both match, insertion order, no match, an empty store, empty text returning all notes, and the result being an independent list.
+  COMPLETED search-engineer (attempts 2): I reviewed `NoteStore.search` and its tests, and the code looks correct. I made no edits. I couldn't run pytest because I have no shell here, so the tests are unrun. The empty-query behaviour (returns all notes) is still an unconfirmed assumption.
+      `notes.py` has `search(text)`. It casefolds the query and each note's title and body, then returns matching notes in insertion order as a new list. It uses a list comprehension, so a note that matches in both title and body appears once.
+
+`test_notes.py` has 10 `test_search_*` tests:
+- title match
+- body match
+- case-insensitive match on both query and note
+- non-ASCII casefolding ("Straße" is found by "STRASSE")
+- a note matching in both title and body is returned once
+- results in insertion order
+- no match returns `[]`
+- an empty store returns `[]`
+- empty text returns all notes
+- the returned list is independent of the store's internal list
+
+I traced the casefold cases by hand and they hold. I did not execute the tests. To run them, use `pytest` in the project directory.
+  COMPLETED unit-testing-agent (attempts 1): Reviewed notes.py and test_notes.py. I made no changes. `NoteStore.search` is correct, and the 10 search tests cover title, body, case, casefold, no duplicates, order, no match, empty store, empty text and list independence. I couldn't run pytest because I have no shell tool in this session, so the tests are unrun. Empty text returning all notes is an unconfirmed assumption.
+      I changed no files. I read `search` and its tests, and by inspection they should pass on Python 3.11.
+
+- **Implementation:** `search` casefolds the query and both fields with `casefold()`. It returns a new list in insertion order, and a note that matches in both title and body appears once.
+- **Tests:**
+  - **Title match:** `test_search_matches_title`
+  - **Body match:** `test_search_matches_body`
+  - **Case-insensitive:** `test_search_ignores_case_in_query_and_note`
+  - **Non-ASCII casefold:** `test_search_casefolds_non_ascii_text` ("Straße" vs "STRASSE")
+  - **No duplicates:** `test_search_returns_note_once_when_title_and_body_match`
+  - **Insertion order:** `test_search_returns_matches_in_insertion_order`
+  - **No match:** `test_search_returns_empty_list_when_nothing_matches`
+  - **Empty store:** `test_search_returns_empty_list_for_empty_store`
+  - **Empty text:** `test_search_with_empty_text_returns_all_notes`
+  - **Independent list:** `test_search_returns_independent_list`
+- **Empty text:** `search("")` returns every note, because an empty string is a substring of any text. I kept this as plain substring behaviour. If the product wants `[]` instead, add `if not text: return []` to `search` and update `test_search_with_empty_text_returns_all_notes`. That choice belongs to the owner of the behaviour.
+- **Defects:** none found. A `None` argument raises `AttributeError`, which matches the `str` type hint.
+- **To run:** `pytest` in the project directory.
+  COMPLETED code-review-agent (attempts 1): `search` in notes.py is correct, with no CRITICAL or HIGH findings. The suite lacked tests for tags-excluded and literal regex characters, which criterion 4 requires. I added three tests: tags excluded, literal `a.c` and `.*`, and stored-object identity. I could not run pytest in this session, so nothing is verified by execution. The Master must run it. Empty text returns all notes, as the criteria specify.
+      Review of notes.py `NoteStore.search`:
+- Correct: `casefold()` on query and fields, substring `in`, one list comprehension (no duplicates, insertion order, new list), tags not read, no regex.
+- LOW: `search(None)` or a non-str raises AttributeError. That is explicit, not swallowed, and acceptable for a typed in-memory API.
+- LOW: casefold gives "STRASSE" matching "Straße", which exceeds the requirement and is covered by a test.
+- MEDIUM, fixed: missing tests for tags excluded, literal characters and returned-object identity. I added them to test_notes.py: test_search_does_not_match_tags, test_search_treats_regex_characters_literally and test_search_returns_stored_note_objects.
+- Production code is unchanged.
+- Not run: pytest could not be executed here. The Master should run `pytest` in the project directory.
+
+Files changed (applied after approval)
+  notes.py
+  test_notes.py
+
+Test run: python -m pytest -q -p no:cacheprovider -> PASSED (exit 0, 1.3s)
+
+Acceptance criteria
+  [ok] search(text) returns notes whose title or body contains text as a substring, ignoring case. For example, search('HELLO') finds a note titled 'hello world', and a body-only match is also found.
+  [ok] A note matching in both title and body appears once. Results are the stored Note objects in insertion order, in a new list, so mutating the result does not change all().
+  [ok] No match, or an empty store, returns []. An empty string returns all notes. Tags are not searched, and regex characters are matched literally (search('a.c') does not match 'abc').
+  [ok] test_notes.py contains passing pytest tests covering title match, body match, both-case directions, no match, empty store, no duplicates, order, tags excluded, literal characters and the independent list. Existing tests still pass.
+
+SUCCESS - run 20261204-111138-0a89 - tokens in/out: 278850/11216

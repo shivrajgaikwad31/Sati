@@ -43,6 +43,7 @@ from sati.orchestrator import MasterOrchestrator
 from sati.registry import AgentRegistry
 from sati.resources import ResourceManager
 from sati.services import PlatformServices
+from sati.standards import NON_CODE_ROLES
 
 RESULTS_FILE = "results.json"
 AUDIT_ATTEMPTS = 2
@@ -133,9 +134,19 @@ RELEASE_TASK = ("Assess the release readiness of the tagging feature for your pl
                 (("tag",), ("release", "rollout", "submission", "ship", "deploy")))
 
 
+# Round-3 finding: bug-reporter was given the testers' "produce the tests" task, wrote
+# a test file, and failed the role check. Quality roles that deliver a report get one.
+QUALITY_REPORT_TASK = ("Do not write test code. Produce the report or plan your role owns "
+                       "for paginate() and search_notes(): each defect or risk with the code "
+                       "that shows it, its impact and the expected behaviour.",
+                       (("paginate", "search_notes"),))
+
+
 def _task_for(spec: AgentSpec) -> tuple[str, tuple[tuple[str, ...], ...]]:
     if spec.phase is Phase.RELEASE and spec.domain in BUILD_DOMAINS:
         return RELEASE_TASK
+    if spec.domain == "quality" and spec.agent_id in NON_CODE_ROLES:
+        return QUALITY_REPORT_TASK
     return DOMAIN_TASKS[spec.domain]
 
 

@@ -36,6 +36,7 @@ from sati.intent import READ_ONLY_INTENTS, Intent
 from sati.journal import new_run_id
 from sati.lifecycle import TERMINAL_STATES, transition
 from sati.models import (
+    EDIT_PHASES,
     ActivationPlan,
     AgentRun,
     AgentState,
@@ -55,6 +56,7 @@ from sati.routing import RoutingError
 from sati.services import PlatformServices
 from sati.session import (DEADLINE_STOP, RunSession, decode_session, encode_session,
                           held_for_approval, needs_rerun)
+from sati.standards import QUALITY_GATE_CRITERIA
 from sati.testing import TestRun, run_tests
 
 logger = logging.getLogger(__name__)
@@ -76,7 +78,6 @@ GENERALIST_FALLBACK = {"frontend": "frontend-developer", "backend": "backend-dev
 # tense only: a summary that repeats the request ("Add a unit test") claims nothing.
 TEST_CLAIM = re.compile(r"\b(?:added|wrote|written|created)\b[^.]{0,40}?\btests?\b",
                         re.IGNORECASE)
-EDIT_PHASES = frozenset({Phase.BUILD, Phase.VERIFY, Phase.RELEASE})
 
 
 class MasterOrchestrator:
@@ -383,12 +384,18 @@ class MasterOrchestrator:
         return outcomes
 
     def _criteria_for(self, session: RunSession, agent_id: str) -> tuple[str, ...]:
-        """Acceptance criteria for the verifier: the analyst's, or the request itself."""
+        """Acceptance criteria for the verifier: the analyst's, or the request itself.
+
+        Once code has been written the quality gate is checked too, so poor code
+        goes through the same fix-and-re-check round as an unmet requirement.
+        """
         if agent_id != CRITERIA_VERIFIER or session.plan.analysis.intent != Intent.CHANGE:
             return ()
-        if session.criteria:
-            return tuple(session.criteria)
-        return (f"The change fulfils the request: {session.request}"[:CRITERION_CHARS],)
+        criteria = tuple(session.criteria) or (
+            f"The change fulfils the request: {session.request}"[:CRITERION_CHARS],)
+        if any(spec.phase == Phase.BUILD for spec, _ in session.completed):
+            criteria += QUALITY_GATE_CRITERIA
+        return criteria
 
     def _allocate(self, session: RunSession, agent_id: str, calls_in_batch: int = 0
                   ) -> Prepared | None:
@@ -491,7 +498,7 @@ class MasterOrchestrator:
         if spec.phase == Phase.DISCOVERY:
             self._collect_criteria(session, outcome)
         if agent_id == CRITERIA_VERIFIER and prepared.task.criteria:
-            self._verify_criteria(session, outcome)
+            self._verify_criteria(session, outcome, prepared.task.criteria)
         self._checkpoint(session)
 
     # ------------------------------------------------ verification (round 3)
@@ -513,13 +520,18 @@ class MasterOrchestrator:
             if text and text not in session.criteria and len(session.criteria) < MAX_CRITERIA:
                 session.criteria.append(text)
 
-    def _verify_criteria(self, session: RunSession, outcome: ExecutionResult) -> None:
+    def _verify_criteria(self, session: RunSession, outcome: ExecutionResult,
+                         asked: tuple[str, ...]) -> None:
         results = outcome.criteria_results
         if not results:
             if session.criteria:  # agent-written criteria deserve an explicit verdict
                 self._escalate(session, CRITERIA_VERIFIER,
                                "did not report on the acceptance criteria")
             return
+        if len(results) < len(asked):  # a skipped criterion must not pass silently
+            self._escalate(session, CRITERIA_VERIFIER,
+                           f"did not report on {len(asked) - len(results)} of "
+                           f"{len(asked)} acceptance criteria")
         unmet = [r.criterion for r in results if not r.met]
         session.unmet_criteria = unmet
         verdict = "all met" if not unmet else f"{len(unmet)} unmet"
@@ -651,8 +663,10 @@ class MasterOrchestrator:
                                     ("Master Orchestrator test run", detail)):
             return
         verifier = session.runs.get(CRITERIA_VERIFIER)
-        if session.criteria and verifier is not None and verifier.state == S.COMPLETED:
-            # The fix changes code the criteria were checked against: check them again.
+        if (verifier is not None and verifier.state == S.COMPLETED
+                and self._criteria_for(session, CRITERIA_VERIFIER)):
+            # The fix changes code the criteria and the quality gate were checked
+            # against: check them again, even when no analyst wrote criteria.
             self._set(session, AgentRun(CRITERIA_VERIFIER), S.SELECTED,
                       "re-checks the acceptance criteria after the test fix")
             session.pending.insert(1, Stage(self.registry.get(CRITERIA_VERIFIER).phase,
