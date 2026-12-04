@@ -1,0 +1,22 @@
+batch 1: 5 agents (appsec-reviewer .. code-review-agent)
+  OPERATIONAL            appsec-reviewer
+  OPERATIONAL            secrets-manager
+  OPERATIONAL            unit-testing-agent
+  OPERATIONAL            bug-detector
+  OPERATIONAL            code-review-agent
+OVERALL  ████████████████████████████████████████ 202/202  100%
+         OPERATIONAL: 202
+
+product            ████████████ 20/20
+architecture       ████████████ 14/14
+design             ████████████ 12/12
+frontend           ████████████ 13/13
+backend            ████████████ 17/17
+data               ████████████ 14/14
+mobile             ████████████ 12/12
+ai                 ████████████ 15/15
+security           ████████████ 12/12
+quality            ████████████ 22/22
+devops             ████████████ 24/24
+code-quality       ████████████ 14/14
+docs-and-delivery  ████████████ 13/13
