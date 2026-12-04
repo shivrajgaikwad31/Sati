@@ -17,6 +17,7 @@ from sati.executors import AgentTask
 from sati.models import ActivationPlan, AgentSpec, ExecutionResult, TaskAnalysis
 from sati.prompts import PROMPT_VERSION, agent_system_prompt, agent_user_prompt
 from sati.registry import AgentRegistry
+from sati.remits import REMITS
 from sati.routing import RouteDecision
 from sati.services import PlatformServices
 
@@ -44,7 +45,9 @@ class PlanEstimate:
 
 
 def catalog_fingerprint(registry: AgentRegistry) -> str:
-    rows = [(s.agent_id, s.description, s.phase.value, s.tier.value) for s in registry.all()]
+    # The analyzer prompt includes agents' own remits, so cached plans depend on them.
+    rows = [(s.agent_id, s.description, s.phase.value, s.tier.value, REMITS.get(s.agent_id, ""))
+            for s in registry.all()]
     return hashlib.sha256(json.dumps(rows).encode()).hexdigest()
 
 
@@ -68,7 +71,9 @@ class ResourceAllocator:
                 request_tokens: frozenset[str],
                 completed: list[tuple[AgentSpec, ExecutionResult]], attempt: int,
                 notes: tuple[tuple[str, str], ...] = (), read_only: bool = False,
-                criteria: tuple[str, ...] = ()) -> Prepared:
+                criteria: tuple[str, ...] = (),
+                changed_files: tuple[str, ...] = (),
+                test_ownership: str = "", lessons: tuple[str, ...] = ()) -> Prepared:
         svc = self.services
         route = svc.resources.router.route(spec, analysis.complexity, attempt)
         ctx = svc.context.build(spec, request_tokens, completed)
@@ -76,7 +81,8 @@ class ResourceAllocator:
                          technologies=analysis.technologies, upstream=notes + ctx.upstream,
                          model=route.profile.model, decisions=ctx.decisions, files=ctx.files,
                          provider=route.profile.provider, read_only=read_only,
-                         criteria=criteria)
+                         criteria=criteria, changed_files=changed_files,
+                         test_ownership=test_ownership, lessons=lessons)
         system, prompt = agent_system_prompt(spec), agent_user_prompt(task)
         estimate = svc.counter.count(system, prompt, route.profile.model) + self._overhead
         expected_out = EXPECTED_OUTPUT_TOKENS[spec.tier]

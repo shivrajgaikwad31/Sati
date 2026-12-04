@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from sati.models import OrchestrationReport
+from sati.usage import usage_rows
 
 
 def report_status(report: OrchestrationReport) -> str:
@@ -29,6 +30,9 @@ def report_summary(report: OrchestrationReport) -> dict:
         "tests": [{"command": t.command, "passed": t.passed, "exit_code": t.exit_code}
                   for t in report.test_runs],
         "criteria": list(report.criteria), "unmet_criteria": list(report.unmet_criteria),
+        "open_findings": list(report.open_findings),
+        "usage": usage_rows(report),
+        "unmatched_expertise": list(report.unmatched_expertise),
         "escalations": list(report.escalations),
         "pending_approvals": [{"agent_id": a, "action": act}
                               for a, act in report.pending_approvals],

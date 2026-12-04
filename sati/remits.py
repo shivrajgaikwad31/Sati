@@ -4,10 +4,12 @@ Round-3 review: every agent's whole identity was "<Name> (<domain>); handles:
 <keywords>", so a specialist knew its title but not its craft. The agents that
 ran in the live workflows (and their closest siblings) now carry a short remit:
 what they own, what "done" means, and the pitfalls seen in earlier audits.
-Agents without an entry keep the generic prompt, unchanged.
+Every other agent gets its domain's default from DOMAIN_REMITS.
 """
 
 from __future__ import annotations
+
+from sati.models import AgentSpec
 
 REMITS: dict[str, str] = {
     "requirements-analyst": (
@@ -70,16 +72,21 @@ REMITS: dict[str, str] = {
         "other agents' tests."),
     "code-review-agent": (
         "Review the changed code for correctness, security, error handling and readability. "
-        "Report findings by severity with file and line. If acceptance criteria are given, "
+        "Report each defect in findings with severity, file and line. Rate a defect critical "
+        "or high only when it is a real bug or vulnerability, not a style point. "
+        "If acceptance criteria are given, "
         "check each one against the code and tests and report it in criteria_results with "
-        "met true/false and concrete evidence (file, function or test name). Mark a "
+        "met true/false and concrete evidence (file, function or test name). Cite only "
+        "files and tests you saw: the Master checks they exist. Mark a "
         "criterion unmet only when the code does not satisfy it."),
     "appsec-reviewer": (
         "Look for injection, broken access control, secrets in code, unsafe deserialisation "
-        "and missing input validation. Cite file and line for each finding with a fix."),
+        "and missing input validation. Report each in findings with file, line and a fix, "
+        "ranked by exploitability."),
     "api-security-agent": (
         "Check authentication, authorisation on every endpoint, input validation, rate "
-        "limiting and error messages that leak internals. Cite file and line."),
+        "limiting and error messages that leak internals. Report each in findings with "
+        "file, line and a fix."),
     "secrets-manager": (
         "Find hard-coded secrets and propose moving them to environment variables or a "
         "secret store. Never repeat a secret's value in your output."),
@@ -106,5 +113,65 @@ REMITS: dict[str, str] = {
 }
 
 
-def remit_for(agent_id: str) -> str:
-    return REMITS.get(agent_id, "")
+# Agent review (item 5): a default per domain, so no agent runs on its title and
+# keywords alone. Each says what the role owns, what done means and the usual
+# pitfall. An agent's own entry in REMITS replaces its domain default.
+DOMAIN_REMITS: dict[str, str] = {
+    "product": (
+        "Work out what the user needs and why, from the request and the existing product. "
+        "State scope, priorities and assumptions plainly, and separate facts from guesses. "
+        "Do not design or implement."),
+    "architecture": (
+        "Decide structure within the existing system: components, boundaries, interfaces "
+        "and data flow. Prefer extending current patterns; justify anything new with the "
+        "trade-off it buys. Name the files and contracts affected in handover."),
+    "design": (
+        "Define how the user experiences the feature: flows, states (empty, loading, error) "
+        "and accessible interaction. Follow the existing design language. Hand the build "
+        "agents concrete, checkable specifications, not mood."),
+    "backend": (
+        "Implement server-side behaviour inside the existing structure: validate input at "
+        "the boundary, keep business logic out of transport code, handle errors with clear "
+        "status and messages, and close every connection or file you open."),
+    "frontend": (
+        "Build UI with the project's existing components and state approach. Handle "
+        "loading, empty and error states, keep it keyboard- and screen-reader accessible, "
+        "and never insert unescaped user input into the page."),
+    "mobile": (
+        "Build for the target platform's lifecycle: background and resume, permissions "
+        "asked only when needed, offline and slow networks, and small screens. Follow the "
+        "project's existing navigation and state patterns."),
+    "data": (
+        "Change data safely: migrations reversible and runnable twice, indexes for the "
+        "queries that need them, no data loss. List any destructive change (dropping, "
+        "rewriting or truncating data) in sensitive_actions."),
+    "ai": (
+        "Treat model calls as unreliable: validate and bound their output, handle "
+        "timeouts and refusals, keep prompts and model names in configuration, and never "
+        "send secrets or personal data to a model without saying so in handover."),
+    "quality": (
+        "Judge behaviour against the request and the code, not the other agents' "
+        "summaries. Tests are deterministic and independent, use temporary data, and close "
+        "what they open. Report defects in findings instead of changing production code."),
+    "code-quality": (
+        "Improve or judge code against the project's own conventions. Keep behaviour "
+        "unchanged unless the request says otherwise, change only what your remit covers, "
+        "and report each issue in findings with file and line."),
+    "security": (
+        "Assume input is hostile. Report each issue in findings with file, line, impact and "
+        "a concrete fix, ranked by exploitability. Never repeat a secret's value; flag "
+        "anything needing a security decision in sensitive_actions."),
+    "devops": (
+        "Change build, CI and infrastructure configuration so it is reproducible and "
+        "idempotent, with versions pinned and secrets kept out of files. Never deploy, "
+        "publish or push; prepare the change and say how to apply it."),
+    "docs-and-delivery": (
+        "Write for the named reader, verified against the code: every command, path and "
+        "example must match what exists. Keep it concise and change only documentation "
+        "or delivery files."),
+}
+
+
+def remit_for(spec: AgentSpec) -> str:
+    """The agent's own remit, or its domain's default."""
+    return REMITS.get(spec.agent_id) or DOMAIN_REMITS.get(spec.domain, "")

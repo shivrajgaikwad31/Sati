@@ -150,6 +150,31 @@ class CriterionResult:
     evidence: str = ""
 
 
+SEVERITIES = ("critical", "high", "medium", "low")
+# The Master fixes these before a run can succeed; lower severities are only reported.
+BLOCKING_SEVERITIES = frozenset({"critical", "high"})
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One defect an agent reports, structured so the Master can act on it."""
+
+    severity: str  # one of SEVERITIES
+    file: str
+    line: int  # 0 when the defect has no single line
+    issue: str
+    fix: str = ""
+
+    @property
+    def blocking(self) -> bool:
+        return self.severity in BLOCKING_SEVERITIES
+
+    def describe(self) -> str:
+        where = f"{self.file}:{self.line}" if self.line else self.file
+        fix = f" Fix: {self.fix}" if self.fix else ""
+        return f"[{self.severity}] {where}: {self.issue}.{fix}"
+
+
 @dataclass(frozen=True)
 class ExecutionResult:
     """What an executor returns for one agent task."""
@@ -170,6 +195,7 @@ class ExecutionResult:
     handover: str = ""
     acceptance_criteria: tuple[str, ...] = ()  # proposed by discovery agents
     criteria_results: tuple[CriterionResult, ...] = ()  # reported by the verifier
+    findings: tuple[Finding, ...] = ()  # defects reported by reviewers and auditors
 
     @property
     def total_tokens(self) -> int:
@@ -207,11 +233,19 @@ class OrchestrationReport:
     # Sensitive actions denied only because no human was asked: (agent_id, action).
     pending_approvals: tuple[tuple[str, str], ...] = ()
     paused: str = ""  # why the run stopped early but can be resumed (e.g. usage limit)
+    # Critical/high findings in changed files that no fix round resolved.
+    open_findings: tuple[str, ...] = ()
+    # Routing data (agent review, item 8): agents added mid-run, files applied per
+    # agent, and expertise requests that matched no registered agent.
+    added: tuple[str, ...] = ()
+    applied_by: tuple[tuple[str, int], ...] = ()
+    unmatched_expertise: tuple[str, ...] = ()
 
     @property
     def succeeded(self) -> bool:
         # The last Master test run must pass too (wf2 live rerun: red tests said SUCCESS).
         tests_green = not self.test_runs or self.test_runs[-1].passed
         return (not self.undelivered and tests_green and not self.unmet_criteria
+                and not self.open_findings
                 and not self.paused and not self.pending_approvals
                 and all(r.state == AgentState.COMPLETED for r in self.runs))

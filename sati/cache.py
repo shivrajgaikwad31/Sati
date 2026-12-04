@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from sati.intent import Intent
-from sati.models import (Complexity, CriterionResult, ExecutionResult, Selection,
+from sati.models import (Complexity, CriterionResult, ExecutionResult, Finding, Selection,
                          SensitiveAction, TaskAnalysis)
 
 logger = logging.getLogger(__name__)
@@ -58,6 +58,7 @@ def result_from_dict(data: dict[str, Any]) -> ExecutionResult:
         handover=data.get("handover", ""),
         acceptance_criteria=tuple(data.get("acceptance_criteria", ())),
         criteria_results=tuple(CriterionResult(**r) for r in data.get("criteria_results", ())),
+        findings=tuple(Finding(**f) for f in data.get("findings", ())),
     )
 
 

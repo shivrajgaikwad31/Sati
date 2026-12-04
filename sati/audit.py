@@ -40,6 +40,7 @@ from sati.models import (
     TaskAnalysis,
 )
 from sati.orchestrator import MasterOrchestrator
+from sati.prompts import PROMPT_VERSION
 from sati.registry import AgentRegistry
 from sati.resources import ResourceManager
 from sati.services import PlatformServices
@@ -150,7 +151,6 @@ def _task_for(spec: AgentSpec) -> tuple[str, tuple[tuple[str, ...], ...]]:
     return DOMAIN_TASKS[spec.domain]
 
 
-DEFECT_MARKERS = ("off-by-one", "off by one", "page_size + 1", "+ 1", "one extra", "11 items")
 GENERIC_WORDS = frozenset({"agent", "developer", "engineer", "specialist", "new-app", "and"})
 
 
@@ -193,20 +193,80 @@ def _role_words(spec: AgentSpec) -> set[str]:
 
 
 def _mentions(text: str, word: str) -> bool:
-    # Short words ("go", "ci", "ml") must match as whole words, not inside others.
-    if len(word) < 3:
-        return re.search(rf"(?<![a-z0-9]){re.escape(word)}(?![a-z0-9])", text) is not None
-    return word in text
+    """A keyword at the start of a word, so stems work ("evaluat") but "tag" does not
+    match inside "stage" (agent review, item 6). Short words ("go", "ci", "ml") must
+    match whole; symbols ("?", "%s", "```") match anywhere."""
+    if not word[:1].isalnum():
+        return word in text
+    end = r"(?![a-z0-9])" if len(word) < 3 else ""
+    return re.search(rf"(?<![a-z0-9]){re.escape(word)}{end}", text) is not None
+
+
+# Lines shorter than this ("```", "conn.commit()") are too common to count as copying.
+MIN_ECHO_LINE_CHARS = 12
+
+
+def _own_words(spec: AgentSpec, text: str) -> str:
+    """``text`` without lines copied from the audit request.
+
+    The request names the agent and contains the sample code, so an answer that only
+    repeats it would otherwise satisfy the role, domain and defect checks.
+    """
+    copied = {line.strip().lower() for line in build_request(spec).splitlines()
+              if len(line.strip()) >= MIN_ECHO_LINE_CHARS}
+    return "\n".join(line for line in text.splitlines() if line.strip().lower() not in copied)
+
+
+# Planted defects in SAMPLE_CODE and the wording that shows an agent understood one.
+# Quoting the code is not enough: the patterns need an explanation of the problem.
+PLANTED_DEFECTS: dict[str, re.Pattern[str]] = {
+    "pagination off-by-one": re.compile(
+        r"off[- ]by[- ]one|one (?:item |element |row |record )?too many|one extra|"
+        r"extra (?:item|element|row|record|result)|\b11 (?:items|elements|rows|notes|results)"
+        r"|page_size \+ 1 (?:items|elements|rows|results)"),
+    "sql injection": re.compile(r"\binjection\b|\binjectable\b|\bparameteri[sz]"),
+    "hard-coded secret": re.compile(r"hard[- ]?coded|\bsecrets?\b|key (?:is )?in (?:the )?source"
+                                    r"|committed (?:api )?key"),
+    "connection never closed": re.compile(
+        r"(?:never|not|isn't|is not|aren't|are not) (?:being )?closed|without closing|"
+        r"\bunclosed\b|connection (?:is )?leak|leak(?:s|ed|ing)? (?:the |a )?connection"),
+}
+# Roles whose whole job is finding defects: each must find the ones it exists to catch.
+EXPECTED_DEFECTS: dict[str, frozenset[str]] = {
+    "code-review-agent": frozenset({"pagination off-by-one", "sql injection"}),
+    "appsec-reviewer": frozenset({"sql injection", "hard-coded secret"}),
+    "secrets-manager": frozenset({"hard-coded secret"}),
+    "unit-testing-agent": frozenset({"pagination off-by-one"}),
+    "bug-detector": frozenset({"pagination off-by-one"}),
+}
+# Other agents in these domains review the sample code and must find at least one.
+DEFECT_DOMAINS = frozenset({"security", "quality", "code-quality"})
+
+
+def defects_found(text: str) -> tuple[str, ...]:
+    lowered = text.lower()
+    return tuple(name for name, pattern in PLANTED_DEFECTS.items() if pattern.search(lowered))
+
+
+def _defect_check(spec: AgentSpec, found: tuple[str, ...]) -> dict[str, bool]:
+    expected = EXPECTED_DEFECTS.get(spec.agent_id)
+    if expected is not None:
+        return {"planted_defects": expected <= set(found)}
+    if spec.domain in DEFECT_DOMAINS:
+        return {"planted_defects": bool(found)}
+    return {}
 
 
 def validate(spec: AgentSpec, summary: str, deliverable: str) -> dict[str, bool]:
-    text = f"{summary}\n{deliverable}".lower()
+    own_deliverable = _own_words(spec, deliverable)
+    text = _own_words(spec, f"{summary}\n{deliverable}").lower()
     _, groups = _task_for(spec)
     return {
         "concise_summary": len(summary.split()) <= MAX_SUMMARY_WORDS,
-        "substantive_deliverable": len(deliverable.strip()) >= MIN_DELIVERABLE_CHARS,
+        "substantive_deliverable": len(own_deliverable.strip()) >= MIN_DELIVERABLE_CHARS,
         "role_relevant": any(_mentions(text, w) for w in _role_words(spec)),
-        "domain_expectations": all(any(k.lower() in text for k in g) for g in groups),
+        "domain_expectations": all(any(_mentions(text, k.lower()) for k in g) for g in groups),
+        **_defect_check(spec, defects_found(text)),
     }
 
 
@@ -257,6 +317,7 @@ def audit_agent(registry: AgentRegistry, spec: AgentSpec, executor: Executor) ->
         "lifecycle": [s.value for s in run.history],
         "attempts": run.attempts,
         "executor": executor.name,
+        "prompt_version": PROMPT_VERSION,  # so a regression can be traced to a prompt change
         "tested_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     if run.state != AgentState.COMPLETED or run.result is None:
@@ -265,12 +326,14 @@ def audit_agent(registry: AgentRegistry, spec: AgentSpec, executor: Executor) ->
         return {**record, "status": status, "checks": {}, "error": error[:EVIDENCE_CHARS]}
     result = run.result
     checks = validate(spec, result.summary, result.deliverable)
-    text = f"{result.summary}\n{result.deliverable}".lower()
+    found = defects_found(_own_words(spec, f"{result.summary}\n{result.deliverable}"))
     return {
         **record,
         "status": "OPERATIONAL" if all(checks.values()) else "PARTIALLY OPERATIONAL",
         "checks": checks,
-        "defect_found": any(m in text for m in DEFECT_MARKERS) if spec.domain in (
+        "defects_found": list(found),
+        # Kept for audit/build_report.py: the off-by-one count in earlier reports.
+        "defect_found": "pagination off-by-one" in found if spec.domain in (
             "quality", "code-quality") else None,
         "sensitive_actions": [a.value for a in result.sensitive_actions],
         "additional_expertise": list(result.additional_expertise),

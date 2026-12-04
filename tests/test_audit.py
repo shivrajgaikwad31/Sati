@@ -210,3 +210,76 @@ def test_audit_retries_once_like_real_runs(registry):
 
     record = audit_agent(registry, registry.get("appsec-reviewer"), Scripted(flaky))
     assert record["status"] == "OPERATIONAL" and record["attempts"] == 2
+
+
+# ------------------------------------------------ item 6: the audit can fail
+# Agent review (item 6): the audit only checked that keywords appeared, and the request
+# itself (agent name plus sample code) supplied them, so an echo passed.
+GENERIC = ("I reviewed the code carefully. It follows best practices, is well structured "
+           "and easy to maintain. Everything looks good and no changes are needed. ") * 3
+CHANGELOG = ("Changelog: added tagging to the notes service. Users can now tag notes and "
+             "filter the note list by tag from the main screen. ") * 3
+CONTROL_AGENTS = ("appsec-reviewer", "unit-testing-agent", "code-review-agent",
+                  "python-developer", "requirements-analyst", "docker-agent")
+
+
+@pytest.mark.parametrize("agent", CONTROL_AGENTS)
+@pytest.mark.parametrize("control", ["echo", "generic", "wrong_domain"])
+def test_negative_controls_are_not_operational(registry, agent, control):
+    from sati.audit import build_request, validate
+
+    spec = registry.get(agent)
+    deliverable = {"echo": build_request(spec), "generic": GENERIC,
+                   "wrong_domain": GOOD if spec.domain != "security" else CHANGELOG}[control]
+    checks = validate(spec, "Done.", deliverable)
+    assert not all(checks.values()), (agent, control, checks)
+
+
+def test_the_known_good_answer_still_passes(registry):
+    from sati.audit import validate
+
+    assert all(validate(registry.get("appsec-reviewer"), "Found 2 issues.", GOOD).values())
+
+
+def test_planted_defects_must_be_explained_not_echoed(registry):
+    from sati.audit import validate
+
+    tester = registry.get("unit-testing-agent")
+    tests = "def test_paginate_first_page():\n    assert len(paginate(list(range(30)), 0)) == 10\n"
+    found = validate(tester, "Tests for paginate and search_notes.",
+                     tests + "Defect: paginate is off-by-one and returns 11 items per page.")
+    assert found["planted_defects"]
+    echoed = validate(tester, "Tests for paginate and search_notes.",
+                      tests + "    end = start + page_size + 1\n" * 3)
+    assert not echoed["planted_defects"]
+
+
+def test_core_reviewers_must_find_their_expected_defects(registry):
+    from sati.audit import validate
+
+    reviewer = registry.get("code-review-agent")
+    only_secret = ("Review: search_notes and paginate look fine. The hardcoded API_KEY "
+                   "secret should move to configuration. ") * 3
+    assert not validate(reviewer, "1 finding.", only_secret)["planted_defects"]
+    both = only_secret + ("search_notes is open to SQL injection; paginate is off-by-one "
+                          "and returns one extra item.")
+    assert validate(reviewer, "3 findings.", both)["planted_defects"]
+
+
+def test_keywords_match_at_word_starts_only(registry):
+    from sati.audit import validate
+
+    designer = registry.get(next(s.agent_id for s in registry.all() if s.domain == "design"))
+    stage = validate(designer, "Design.", "The stage metadata filter panel layout. " * 10)
+    assert not stage["domain_expectations"]  # "tag" inside "stage" and "metadata"
+    tags = validate(designer, "Design.", "Tags filter panel: a chip per tag. " * 10)
+    assert tags["domain_expectations"]
+
+
+def test_audit_records_prompt_version_and_defects(registry):
+    from sati.prompts import PROMPT_VERSION
+
+    ex = Scripted(lambda t: ExecutionResult("Found 2 issues.", GOOD))
+    record = audit_agent(registry, registry.get("appsec-reviewer"), ex)
+    assert record["prompt_version"] == PROMPT_VERSION
+    assert set(record["defects_found"]) == {"sql injection", "hard-coded secret"}

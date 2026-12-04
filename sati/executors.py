@@ -40,6 +40,10 @@ class AgentTask:
     # Added mid-run to a request that planned no code changes: may not edit files.
     read_only: bool = False
     criteria: tuple[str, ...] = ()  # acceptance criteria the verifier must check
+    # Files the Master applied earlier in this run; given to VERIFY and RELEASE agents.
+    changed_files: tuple[str, ...] = ()
+    test_ownership: str = ""  # who writes the tests in this run, from this agent's view
+    lessons: tuple[str, ...] = ()  # approved up-front lessons for this agent's phase
 
 
 class Executor(Protocol):

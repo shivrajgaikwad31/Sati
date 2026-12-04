@@ -26,6 +26,7 @@ from sati.integration import DEFAULT_COMMAND_PATH, install_command, plan_payload
 from sati.intent import Intent
 from sati.journal import RunJournal
 from sati.lessons import LessonStore
+from sati.usage import render_routing, routing_table
 from sati.models import Complexity, OperatingMode, OrchestrationReport, SensitiveAction
 from sati.orchestrator import MasterOrchestrator
 from sati.reporting import report_status, report_summary
@@ -142,6 +143,8 @@ def _parser() -> argparse.ArgumentParser:
         cmd.add_argument("--state-dir", type=Path, default=Path(DEFAULT_STATE_DIR))
         if name == "history":
             cmd.add_argument("--limit", type=int, default=20)
+            cmd.add_argument("--routing", action="store_true",
+                             help="per-agent usage totals across runs, to tune routing")
     return parser
 
 
@@ -308,6 +311,9 @@ def _audit_command(args: argparse.Namespace, registry: AgentRegistry) -> int:
 
 def _history_command(args: argparse.Namespace) -> int:
     rows = RunJournal(args.state_dir).history(args.limit)
+    if args.routing:
+        sys.stdout.write(render_routing(*routing_table(r for r in rows if r["finished"])))
+        return 0
     if not rows:
         sys.stdout.write(f"no runs recorded in {args.state_dir}\n")
     for row in rows:
@@ -319,11 +325,19 @@ def _history_command(args: argparse.Namespace) -> int:
 def _lessons_command(args: argparse.Namespace) -> int:
     store = LessonStore(args.state_dir / LESSONS_FILE)
     for lesson in store.approved():
-        sys.stdout.write(f"active     {lesson.name}: /{lesson.pattern}/ -> {lesson.advice[:80]}\n")
-    for entry in store.entries:
-        if not (entry.get("approved") and entry.get("advice")):
-            sys.stdout.write(f"candidate  {entry.get('name')}: /{entry['pattern']}/ seen "
-                             f"{entry.get('seen', 0)}x; example: {entry.get('example', '')}\n")
+        when = f"/{lesson.pattern}/" if lesson.pattern else "up front"
+        phases = f" [{', '.join(lesson.phases)}]" if lesson.phases else ""
+        counts = store.stats.get(lesson.name)
+        record = f" (shown in {counts['runs']} runs, {counts['succeeded']} succeeded)" \
+            if counts else ""
+        sys.stdout.write(f"active     {lesson.name}{phases}: {when} -> "
+                         f"{lesson.advice[:80]}{record}\n")
+    candidates = [e for e in store.entries if not (e.get("approved") and e.get("advice"))]
+    for entry in sorted(candidates, key=lambda e: -int(e.get("seen", 0))):
+        when = f"/{entry['pattern']}/" if entry["pattern"] else "up front"
+        phases = f" [{', '.join(entry.get('phases') or ())}]" if entry.get("phases") else ""
+        sys.stdout.write(f"candidate  {entry.get('name')}{phases}: {when} seen "
+                         f"{entry.get('seen', 0)}x; example: {entry.get('example', '')}\n")
     sys.stdout.write(f"Edit {args.state_dir / LESSONS_FILE}: write 'advice' and set "
                      "'approved': true to activate a candidate.\n")
     return 0

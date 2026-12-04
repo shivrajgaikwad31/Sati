@@ -17,7 +17,18 @@ from sati.standards import CODE_QUALITY_STANDARD, NON_CODE_ROLES
 # 5: remits, handover, acceptance criteria, read-only wording (round 3).
 # 6: code quality standard for every code-writing agent (section 16).
 # 7: report and documentation roles no longer get the code quality standard.
-PROMPT_VERSION = "7"
+# 8: VERIFY and RELEASE agents see the files changed earlier in the run.
+# 9: defects are reported as structured findings; cited evidence is checked; agents
+#    are told they cannot run tests and which agent owns the tests in the run; every
+#    agent without its own remit gets its domain's default remit; approved lessons
+#    are shown up front.
+PROMPT_VERSION = "9"
+
+CHANGED_FILES_HEADING = ("Files changed in this run (verified by the Master; read these "
+                         "before judging the work):")
+LESSONS_HEADING = "Known pitfalls in this project (approved lessons from earlier runs):"
+# Keeps the prompt bounded on large changes; the agent can still search the rest.
+MAX_LISTED_CHANGED_FILES = 40
 
 # wf2 live rerun 2: generated tests left SQLite connections open, which only fails on
 # Windows (an open file cannot be deleted). Agents now know where the tests run.
@@ -49,13 +60,16 @@ CONCISE_OUTPUT_RULE = (
     "unresolved issues. Put the work itself in deliverable. Do not restate the "
     "upstream work you were given. In handover (max 120 words) give the next "
     "specialist what it needs: decisions, interfaces, files touched and open issues. "
-    "Leave acceptance_criteria and criteria_results empty unless your remit asks for them."
+    "Leave acceptance_criteria and criteria_results empty unless your remit asks for them. "
+    "Report each defect you find in findings (severity critical, high, medium or low; "
+    "the file; the line, or 0; the issue; the fix); leave it empty if you found none. "
+    "The Master fixes critical and high findings in changed files before the run can pass."
 )
 READ_ONLY_PERMISSION = "Read-only: read and search files; do not edit anything."
 
 
 def agent_system_prompt(spec: AgentSpec) -> str:
-    remit = remit_for(spec.agent_id)
+    remit = remit_for(spec)
     standards = f" Working standards: {remit}" if remit else ""
     if spec.phase in EDIT_PHASES and spec.agent_id not in NON_CODE_ROLES:
         standards += f" {CODE_QUALITY_STANDARD}"
@@ -82,6 +96,14 @@ def permissions_for(task: AgentTask) -> str:
     return f"{PERMISSIONS[task.spec.phase]} {NO_EDIT_FALLBACK}"
 
 
+def _changed_files_section(paths: tuple[str, ...]) -> str:
+    listed = [f"- {path}" for path in paths[:MAX_LISTED_CHANGED_FILES]]
+    hidden = len(paths) - len(listed)
+    if hidden > 0:
+        listed.append(f"- ... and {hidden} more")
+    return CHANGED_FILES_HEADING + "\n" + "\n".join(listed)
+
+
 def agent_user_prompt(task: AgentTask) -> str:
     upstream = "\n".join(f"- {name}: {digest}" for name, digest in task.upstream) or "- none yet"
     parts = [
@@ -91,12 +113,18 @@ def agent_user_prompt(task: AgentTask) -> str:
         f"Permissions: {permissions_for(task)}",
         RUNTIME,
     ]
+    if task.test_ownership:
+        parts.append(task.test_ownership)
     if task.criteria:
         parts.append("Acceptance criteria to verify (report each in criteria_results):\n"
                      + "\n".join(f"{n}. {c}" for n, c in enumerate(task.criteria, start=1)))
+    if task.lessons:
+        parts.append(LESSONS_HEADING + "\n" + "\n".join(f"- {a}" for a in task.lessons))
     if task.decisions:
         parts.append("Recorded project decisions:\n" + "\n".join(f"- {d}" for d in task.decisions))
     parts.append(f"Work already completed by other agents:\n{upstream}")
+    if task.changed_files:
+        parts.append(_changed_files_section(task.changed_files))
     if task.files:
         parts.append("Relevant project files (excerpts):\n" + "\n\n".join(
             f"--- {path}\n{snippet}" for path, snippet in task.files))

@@ -31,7 +31,9 @@ from sati.analyzer import (AnalysisError, HeuristicAnalyzer, TaskAnalyzer, overl
 from sati.approval import AGENT_SENSITIVITY, ApprovalGate
 from sati.cache import analysis_from_dict, analysis_to_dict, cache_key
 from sati.executors import Executor
+from sati.evidence import ProjectEvidence, claims_change, unbacked_change_claims
 from sati.failures import SAME_TIER_CLASSES, FailureClass, classify_failure
+from sati.findings import blocking_in_scope, findings_event, fix_note
 from sati.intent import READ_ONLY_INTENTS, Intent
 from sati.journal import new_run_id
 from sati.lifecycle import TERMINAL_STATES, transition
@@ -39,7 +41,9 @@ from sati.models import (
     EDIT_PHASES,
     ActivationPlan,
     AgentRun,
+    AgentSpec,
     AgentState,
+    CriterionResult,
     ExecutionResult,
     OrchestrationReport,
     Phase,
@@ -56,7 +60,7 @@ from sati.routing import RoutingError
 from sati.services import PlatformServices
 from sati.session import (DEADLINE_STOP, RunSession, decode_session, encode_session,
                           held_for_approval, needs_rerun)
-from sati.standards import QUALITY_GATE_CRITERIA
+from sati.standards import QUALITY_GATE_CRITERIA, test_ownership, writes_tests
 from sati.testing import TestRun, run_tests
 
 logger = logging.getLogger(__name__)
@@ -247,6 +251,9 @@ class MasterOrchestrator:
         report = self._report(session)
         self._checkpoint(session)
         self._record(report)
+        if not report.paused and not report.pending_approvals:  # count each run once
+            self.services.lessons.record_outcome(sorted(session.lessons_shown),
+                                                 report.succeeded)
         return report
 
     def _plans_code_changes(self, session: RunSession) -> bool:
@@ -397,6 +404,27 @@ class MasterOrchestrator:
             criteria += QUALITY_GATE_CRITERIA
         return criteria
 
+    @staticmethod
+    def _changed_files_for(session: RunSession, spec: AgentSpec) -> tuple[str, ...]:
+        """Check agents judge the applied files, not only the builders' own handover."""
+        if spec.phase < Phase.VERIFY:
+            return ()
+        return tuple(dict.fromkeys(session.files_changed))
+
+    def _lessons_for(self, session: RunSession, spec: AgentSpec) -> tuple[str, ...]:
+        """Approved lessons for the agent's phase, shown before it starts."""
+        lessons = self.services.lessons.for_phase(spec.phase)
+        session.lessons_shown.update(lesson.name for lesson in lessons)
+        return tuple(lesson.advice for lesson in lessons)
+
+    def _test_ownership_for(self, session: RunSession, spec: AgentSpec) -> str:
+        """One owner for the tests, so build and test agents do not both write them."""
+        if spec.agent_id in session.read_only or spec.agent_id == REMEDIATION_AGENT:
+            return ""  # the resolver follows the Master's note on what to fix
+        writers = [self.registry.get(a).name for a in session.runs
+                   if writes_tests(self.registry.get(a))]
+        return test_ownership(spec, writers)
+
     def _allocate(self, session: RunSession, agent_id: str, calls_in_batch: int = 0
                   ) -> Prepared | None:
         """Route, build context, check cache and limits, then reserve tokens."""
@@ -412,7 +440,12 @@ class MasterOrchestrator:
                                                - session.same_tier_retries.get(agent_id, 0),
                                                notes=tuple(session.notes),
                                                read_only=agent_id in session.read_only,
-                                               criteria=self._criteria_for(session, agent_id))
+                                               criteria=self._criteria_for(session, agent_id),
+                                               changed_files=self._changed_files_for(session,
+                                                                                     spec),
+                                               test_ownership=self._test_ownership_for(
+                                                   session, spec),
+                                               lessons=self._lessons_for(session, spec))
         except RoutingError as exc:
             return self._refuse(session, agent_id, f"no suitable model: {exc}", essential)
         if prepared.cached is not None:
@@ -455,11 +488,16 @@ class MasterOrchestrator:
         self._set(session, session.runs[agent_id], S.STOPPED, reason, error=reason)
         return None
 
-    def _escalate(self, session: RunSession, agent_id: str, message: str) -> None:
+    def _escalate(self, session: RunSession, agent_id: str, message: str,
+                  lesson: tuple[str, Phase] | None = None) -> None:
+        """Raise ``message`` to the human; ``lesson`` (kind, phase) also records it as a
+        candidate lesson for that phase's agents."""
         entry = f"{agent_id}: {message}"
         if entry in session.escalations:
             return  # e.g. the delivery check repeated after a resume
         session.escalations.append(entry)
+        if lesson is not None:
+            self.services.lessons.observe(*lesson, entry)
         session.events.append(f"[ESCALATION] {entry}")
         self.services.monitor.audit("escalation", agent_id, message)
 
@@ -499,18 +537,29 @@ class MasterOrchestrator:
             self._collect_criteria(session, outcome)
         if agent_id == CRITERIA_VERIFIER and prepared.task.criteria:
             self._verify_criteria(session, outcome, prepared.task.criteria)
+        self._act_on_findings(session, agent_id, outcome)
         self._checkpoint(session)
 
     # ------------------------------------------------ verification (round 3)
     def _check_claims(self, session: RunSession, agent_id: str,
                       outcome: ExecutionResult) -> None:
-        """An agent that could edit must not claim tests it did not write."""
+        """An agent that could edit must not claim changes or tests it did not make."""
         spec = self.registry.get(agent_id)
         could_edit = (self._edits_possible() and spec.phase in EDIT_PHASES
                       and agent_id not in session.read_only)
-        if not could_edit or not TEST_CLAIM.search(outcome.summary):
+        if not could_edit:
             return
-        if not any(workspace.is_test_file(c.path) for c in outcome.changes):
+        changed = [c.path for c in outcome.changes]
+        if not changed and claims_change(outcome.summary):
+            self._escalate(session, agent_id, "summary claims changes but changed no files; "
+                                              "check its claims", ("false-claim", spec.phase))
+        unbacked = unbacked_change_claims(outcome.summary, changed)
+        if changed and unbacked:
+            self._escalate(session, agent_id, "summary says it changed "
+                           + ", ".join(unbacked) + ", but it did not change them; "
+                                                   "check its claims", ("false-claim", spec.phase))
+        if TEST_CLAIM.search(outcome.summary) and not any(
+                workspace.is_test_file(p) for p in changed):
             self._escalate(session, agent_id, "summary says tests were added, but no test "
                                               "file was changed; check its claims")
 
@@ -533,11 +582,39 @@ class MasterOrchestrator:
                            f"did not report on {len(asked) - len(results)} of "
                            f"{len(asked)} acceptance criteria")
         unmet = [r.criterion for r in results if not r.met]
-        session.unmet_criteria = unmet
+        unverified = self._unverified_criteria(session, results)
+        # Unverified ones keep the run from passing, but the review is wrong, not the
+        # code, so only genuinely unmet criteria get a fix round.
+        session.unmet_criteria = unmet + unverified
         verdict = "all met" if not unmet else f"{len(unmet)} unmet"
+        if unverified:
+            verdict += f", {len(unverified)} unverified"
         session.events.append(f"[CRITERIA] {len(results)} checked: {verdict}")
         if unmet and not self._held_for_approval(session, "acceptance criteria not met"):
             self._remediate_criteria(session, unmet)
+
+    def _unverified_criteria(self, session: RunSession,
+                             results: tuple[CriterionResult, ...]) -> list[str]:
+        """Met criteria whose evidence cites files or tests that do not exist."""
+        root = self.services.project_root
+        if root is None:
+            return []  # nothing to check the evidence against
+        project = ProjectEvidence(root)
+        unverified = []
+        for result in (r for r in results if r.met):
+            if not project.cites_anything(result.evidence):
+                self._escalate(session, CRITERIA_VERIFIER,
+                               f"no file or test cited as evidence for: {result.criterion}")
+                continue
+            missing = project.missing(result.evidence)
+            if missing:
+                unverified.append(f"{result.criterion} (unverified: evidence cites missing "
+                                  + ", ".join(missing) + ")")
+        if unverified:
+            self._escalate(session, CRITERIA_VERIFIER, "evidence cites files or tests that "
+                           "do not exist: " + "; ".join(unverified),
+                           ("unverified-evidence", Phase.VERIFY))
+        return unverified
 
     def _held_for_approval(self, session: RunSession, problem: str) -> bool:
         """True (and escalated) when agents wait for approval: no fix round then.
@@ -557,7 +634,7 @@ class MasterOrchestrator:
         listed = "; ".join(unmet)
         if not self._edits_possible() or session.remediation_rounds >= self._max_remediation:
             self._escalate(session, "master-orchestrator",
-                           f"acceptance criteria not met: {listed}")
+                           f"acceptance criteria not met: {listed}", ("unmet-criteria", Phase.BUILD))
             return
         if not self._start_resolver(session, "unmet acceptance criteria", (
                 "Master Orchestrator acceptance check",
@@ -569,6 +646,40 @@ class MasterOrchestrator:
                   "re-checks the acceptance criteria after the fix")
         session.pending.insert(1, Stage(self.registry.get(CRITERIA_VERIFIER).phase,
                                         (CRITERIA_VERIFIER,)))
+
+    def _act_on_findings(self, session: RunSession, agent_id: str,
+                         outcome: ExecutionResult) -> None:
+        """Fix critical/high findings in changed files, then let the reporter re-check."""
+        if outcome.findings:
+            session.events.append(findings_event(agent_id, outcome.findings))
+        blocking = blocking_in_scope(outcome.findings, session.files_changed)
+        if not blocking:
+            session.open_findings.pop(agent_id, None)  # a clean re-check resolves them
+            return
+        session.open_findings[agent_id] = [f.describe() for f in blocking]
+        if self._held_for_approval(session, "blocking findings"):
+            return
+        if not self._edits_possible() or session.remediation_rounds >= self._max_remediation:
+            self._escalate(session, agent_id, "findings not resolved: "
+                           + "; ".join(session.open_findings[agent_id]),
+                           ("unresolved-findings", Phase.BUILD))
+            return
+        note = fix_note(self.registry.get(agent_id).name, blocking)
+        resolver = session.runs.get(REMEDIATION_AGENT)
+        if resolver is not None and resolver.state == S.SELECTED:
+            session.notes.append(note)  # a fix round is already scheduled: add to it
+        elif not self._start_resolver(session, "blocking findings", note):
+            return
+        self._schedule_recheck(session, agent_id, "re-checks its findings after the fix")
+
+    def _schedule_recheck(self, session: RunSession, agent_id: str, why: str) -> None:
+        """Run ``agent_id`` again right after the scheduled remediation round."""
+        if any(agent_id in stage.agent_ids for stage in session.pending):
+            return
+        after = next((i + 1 for i, stage in enumerate(session.pending)
+                      if REMEDIATION_AGENT in stage.agent_ids), 0)
+        self._set(session, AgentRun(agent_id), S.SELECTED, why)
+        session.pending.insert(after, Stage(self.registry.get(agent_id).phase, (agent_id,)))
 
     # ------------------------------------------------- applying agent edits
     def _apply_changes(self, session: RunSession, agent_id: str,
@@ -612,6 +723,7 @@ class MasterOrchestrator:
             self._set(session, run, S.FAILED, reason, error=reason)
             return False
         session.files_changed.extend(applied)
+        session.applied_by[agent_id] = session.applied_by.get(agent_id, 0) + len(applied)
         session.events.append(f"[APPLIED] {agent_id}: {len(applied)} file(s): "
                               + ", ".join(applied))
         self.services.monitor.audit("changes_applied", agent_id, ", ".join(applied))
@@ -659,6 +771,7 @@ class MasterOrchestrator:
         # Curated lessons, e.g. a stale xfail marker or a file left open on Windows.
         for lesson in self.services.lessons.matching(result.output_tail):
             detail += "\n" + lesson.advice
+            session.lessons_shown.add(lesson.name)
         if not self._start_resolver(session, "failing tests",
                                     ("Master Orchestrator test run", detail)):
             return
@@ -711,6 +824,7 @@ class MasterOrchestrator:
                 match = self._matcher.match_expertise(need)
                 if match is None:
                     session.events.append(f"[NOTE] no registered agent for '{need}'")
+                    session.unmatched_expertise.append(need)
                 elif match not in session.runs and match not in new_ids:
                     holder = self._overlapping(session, match, new_ids)
                     if holder is not None:
@@ -807,6 +921,10 @@ class MasterOrchestrator:
             run_id=session.run_id,
             criteria=tuple(session.criteria),
             unmet_criteria=tuple(session.unmet_criteria),
+            open_findings=tuple(f for found in session.open_findings.values() for f in found),
+            added=tuple(sel.agent_id for sel in session.added),
+            applied_by=tuple(session.applied_by.items()),
+            unmatched_expertise=tuple(dict.fromkeys(session.unmatched_expertise)),
             pending_approvals=self._approval.pending,
             paused=session.paused,
         )

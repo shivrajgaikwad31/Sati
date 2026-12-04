@@ -15,8 +15,8 @@ from typing import Any
 
 from sati.intent import Intent
 from sati.models import (ActivationPlan, AgentRun, AgentSpec, AgentState, Complexity,
-                         CriterionResult, ExecutionResult, Phase, Selection, SensitiveAction,
-                         Stage, TaskAnalysis)
+                         CriterionResult, ExecutionResult, Finding, Phase, Selection,
+                         SensitiveAction, Stage, TaskAnalysis)
 from sati.registry import AgentRegistry
 from sati.testing import TestRun
 
@@ -59,6 +59,11 @@ class RunSession:
     output_tokens: int = 0
     criteria: list[str] = field(default_factory=list)
     unmet_criteria: list[str] = field(default_factory=list)
+    # agent id -> its critical/high findings in changed files still awaiting a fix
+    open_findings: dict[str, list[str]] = field(default_factory=dict)
+    lessons_shown: set[str] = field(default_factory=set)  # names, for lesson stats
+    applied_by: dict[str, int] = field(default_factory=dict)  # agent -> files applied
+    unmatched_expertise: list[str] = field(default_factory=list)
     fallbacks_used: set[str] = field(default_factory=set)  # agents already replaced once
     paused: str = ""
     current: Stage | None = None  # the stage being executed, for checkpoints
@@ -84,6 +89,7 @@ def decode_result(data: dict[str, Any]) -> ExecutionResult:
         handover=data.get("handover", ""),
         acceptance_criteria=tuple(data.get("acceptance_criteria", ())),
         criteria_results=tuple(CriterionResult(**r) for r in data.get("criteria_results", ())),
+        findings=tuple(Finding(**f) for f in data.get("findings", ())),
     )
 
 
@@ -144,7 +150,10 @@ def encode_session(s: RunSession) -> dict[str, Any]:
         "same_tier_retries": s.same_tier_retries, "read_only": sorted(s.read_only),
         "undelivered": s.undelivered, "input_tokens": s.input_tokens,
         "output_tokens": s.output_tokens, "criteria": s.criteria,
-        "unmet_criteria": s.unmet_criteria, "fallbacks_used": sorted(s.fallbacks_used),
+        "unmet_criteria": s.unmet_criteria, "open_findings": s.open_findings,
+        "lessons_shown": sorted(s.lessons_shown), "applied_by": s.applied_by,
+        "unmatched_expertise": s.unmatched_expertise,
+        "fallbacks_used": sorted(s.fallbacks_used),
         "paused": s.paused,
     }
 
@@ -174,6 +183,10 @@ def decode_session(data: dict[str, Any], registry: AgentRegistry) -> RunSession:
         undelivered=data["undelivered"], input_tokens=data["input_tokens"],
         output_tokens=data["output_tokens"], criteria=list(data["criteria"]),
         unmet_criteria=list(data["unmet_criteria"]),
+        open_findings={a: list(f) for a, f in data.get("open_findings", {}).items()},
+        lessons_shown=set(data.get("lessons_shown", ())),
+        applied_by=dict(data.get("applied_by", {})),
+        unmatched_expertise=list(data.get("unmatched_expertise", ())),
         fallbacks_used=set(data["fallbacks_used"]), paused=data["paused"],
     )
 

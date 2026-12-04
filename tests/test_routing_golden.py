@@ -65,15 +65,108 @@ GOLDEN = [
 ]
 
 
-@pytest.mark.parametrize("request_text,intent,include,exclude", GOLDEN,
-                         ids=[g[0][:40] for g in GOLDEN])
-def test_golden_routing(registry, request_text, intent, include, exclude):
+# Agent review (item 8): one request per domain at least, expected plans set by what
+# the request needs, not by what the analyzer happened to pick.
+CORPUS = [
+    ("Add a Dockerfile and a GitHub Actions workflow that runs the tests", C,
+     {"docker-agent", "ci-cd-engineer"}, set()),
+    ("Write a database migration that adds a tags table with an index on name", C,
+     {"data-migration-agent"}, set()),
+    ("Add dark mode to the Vue settings page", C, {"frontend-developer"} | BUILD_COMPANIONS,
+     set()),
+    ("Add push notifications to the Android app", C, {"push-notification-engineer"}, set()),
+    ("Add an LLM-generated summary for each note using the Claude API", C,
+     {"llm-integration-engineer"} | BUILD_COMPANIONS, set()),
+    ("Rotate the hard-coded API key in billing.py into an environment variable", C,
+     {"secrets-manager"}, set()),
+    ("Write end-to-end tests for the checkout flow with Playwright", C,
+     {"e2e-testing-agent"}, set()),
+    ("Why do the integration tests fail intermittently on CI?", I, {"root-cause-analyst"},
+     set()),
+    ("Add type hints to utils.py and fix the mypy errors", C,
+     {"python-developer", "type-safety-reviewer"}, set()),
+    ("Create a Kubernetes deployment manifest for the notes service", C,
+     {"kubernetes-agent"}, set()),
+    ("Add rate limiting to the login endpoint", C, {"api-security-agent"} | BUILD_COMPANIONS,
+     set()),
+    ("Write a changelog entry for version 2.3", C, {"changelog-writer"}, BUILD_COMPANIONS),
+    ("Is our use of bcrypt for password hashing correct?", Q, {"cryptography-specialist"},
+     BUILD_COMPANIONS),
+    ("Add a Go HTTP handler that lists notes by tag", C, {"go-developer"} | BUILD_COMPANIONS,
+     {"python-developer"}),
+    ("Translate the app's UI strings into French and German", C, {"localisation-agent"},
+     set()),
+    ("Upgrade Django from 3.2 to 4.2", C, {"dependency-upgrader"} | BUILD_COMPANIONS, set()),
+    ("Add a GraphQL endpoint for notes", C, {"graphql-developer"}, set()),
+    ("Design the data model for a multi-tenant invoicing system", C, {"data-modeler"}, set()),
+    ("Write user stories and acceptance criteria for a notes sharing feature", C,
+     {"user-story-writer", "acceptance-criteria-author"}, set()),
+    ("Make the signup form accessible to screen reader users", C,
+     {"accessibility-specialist"}, set()),
+    ("Set up Prometheus metrics for the API", C, {"monitoring-agent"}, set()),
+]
+
+
+def _known_bug(request, intent, include, exclude, reason):
+    return pytest.param(request, intent, include, exclude, id=request[:40],
+                        marks=pytest.mark.xfail(reason=reason, strict=True))
+
+
+# Known keyword-routing mistakes. Strict: fixing one fails its test until the marker
+# goes, so the backlog cannot go stale. Each checks only the mistake, so the
+# correct part of the same request stays covered by CORPUS.
+KNOWN_BUGS = [
+    _known_bug("Analyse the audit module and suggest improvements. Do not edit files.", I,
+               set(), {"dependency-auditor"},
+               "'audit' (Sati's audit module) is read as dependency auditing"),
+    _known_bug("Design the data model for a multi-tenant invoicing system", C, set(),
+               {"ml-engineer"}, "'model' is read as a machine-learning model"),
+    _known_bug("Write user stories and acceptance criteria for a notes sharing feature", C,
+               set(), {"feature-implementer"}, "a writing request pulls in an implementer"),
+    _known_bug("Make the signup form accessible to screen reader users", C, set(),
+               {"authentication-authorisation-agent"}, "'signup' is read as an auth task"),
+    _known_bug("Reduce the memory usage of the CSV import job", C, {"performance-optimiser"},
+               set(), "a change request gets only a report-only analyst"),
+    _known_bug("Set up Prometheus metrics for the API", C, set(), {"analytics-engineer"},
+               "'metrics' is read as product analytics"),
+    _known_bug("How should we structure the monorepo for the web and mobile apps?", Q,
+               {"software-architect"}, set(), "a structure question gets no architect"),
+    _known_bug("Write end-to-end tests for the checkout flow with Playwright", C, set(),
+               {"feature-implementer"}, "a tests-only request pulls in an implementer"),
+    _known_bug("Add a Dockerfile and a GitHub Actions workflow that runs the tests", C, set(),
+               {"business-analyst"}, "an infrastructure request pulls in a business analyst"),
+    _known_bug("Our API leaks stack traces in error responses; fix it", C,
+               {"api-security-agent"}, set(), "an information leak gets no security agent"),
+]
+
+
+def _check_routing(registry, request_text, intent, include, exclude):
     analysis = HeuristicAnalyzer(registry).analyze(request_text)
     chosen = set(analysis.selected_ids)
     assert analysis.intent == intent
     assert chosen, "a plan is never empty"
     assert include <= chosen, f"missing {include - chosen}"
     assert not chosen & exclude, f"unexpected {chosen & exclude}"
+
+
+@pytest.mark.parametrize("request_text,intent,include,exclude", GOLDEN + CORPUS,
+                         ids=[g[0][:40] for g in GOLDEN + CORPUS])
+def test_golden_routing(registry, request_text, intent, include, exclude):
+    _check_routing(registry, request_text, intent, include, exclude)
+
+
+@pytest.mark.parametrize("request_text,intent,include,exclude", KNOWN_BUGS)
+def test_known_routing_bugs(registry, request_text, intent, include, exclude):
+    _check_routing(registry, request_text, intent, include, exclude)
+
+
+def test_corpus_covers_every_domain(registry):
+    planned = set()
+    for request_text, *_ in GOLDEN + CORPUS:
+        planned |= set(HeuristicAnalyzer(registry).analyze(request_text).selected_ids)
+    domains = {registry.get(a).domain for a in planned}
+    assert domains == {s.domain for s in registry.all()}, \
+        {s.domain for s in registry.all()} - domains
 
 
 @pytest.mark.parametrize("text,expected", [

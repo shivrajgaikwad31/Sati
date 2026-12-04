@@ -168,10 +168,12 @@ Do not edit project files yourself while the engine runs.
      --state-dir .sati --summary-json .sati/last-run.json [--test-command "<cmd>"]`
      with `--approve <action>` for each approved action (none if all declined).
    - `PAUSED` (Claude usage limit): tell the user; resume the same way later.
-   - `INCOMPLETE`: report the escalations and unmet criteria. It is not a success.
+   - `INCOMPLETE`: report the escalations, unmet criteria and `open_findings`
+     (critical or high defects in changed files that no fix round resolved). It is
+     not a success.
 
 8. **Report.** Each agent's outcome, every file changed, the test results, the
-   acceptance criteria (met or unmet), escalations and open approvals. Report
+   acceptance criteria (met or unmet), open findings, escalations and open approvals. Report
    success only when `status` is `SUCCESS`.
 """
 

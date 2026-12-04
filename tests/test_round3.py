@@ -3,6 +3,7 @@ claim checks, generalist fallback, deadline, lessons, handover, facts and remits
 
 import json
 import sys
+from dataclasses import replace
 
 import pytest
 
@@ -17,8 +18,8 @@ from sati.failures import FailureClass, classify_failure
 from sati.intent import Intent
 from sati.journal import RunJournal
 from sati.lessons import BUILTIN_LESSONS, LessonStore
-from sati.models import (AgentState, CriterionResult, ExecutionResult, FileChange,
-                         OperatingMode, SensitiveAction)
+from sati.models import (AgentState, CriterionResult, ExecutionResult, FileChange, Finding,
+                         OperatingMode, Phase, SensitiveAction)
 from sati.orchestrator import MasterOrchestrator, report_status
 from sati.prompts import agent_system_prompt
 from sati.registry import AgentRegistry
@@ -359,7 +360,244 @@ def test_claimed_tests_without_a_test_file_are_escalated(registry, tmp_path):
     assert not any("no test file" in e for e in ok.escalations)
 
 
+# ------------------------------------------------------- changed files
+def test_check_agents_are_told_which_files_changed(registry, tmp_path):
+    script = {"python-developer": ExecutionResult("done", "ok", changes=(change("notes.py"),))}
+    executor = EditingCalls(script)
+    orchestrator(registry, executor, root=tmp_path).run(FIX)
+    assert executor.ran("python-developer")[0].changed_files == ()
+    reviews = executor.ran("code-review-agent")
+    assert reviews and all(t.changed_files == ("notes.py",) for t in reviews)
+
+
+def test_changed_files_appear_in_the_prompt_only_when_present(registry):
+    from sati.executors import AgentTask
+    from sati.prompts import CHANGED_FILES_HEADING, agent_user_prompt
+
+    task = AgentTask(registry.get("code-review-agent"), "r", "o", (), (), "m")
+    assert CHANGED_FILES_HEADING not in agent_user_prompt(task)
+    listed = agent_user_prompt(replace(task, changed_files=("notes.py", "tests/test_notes.py")))
+    assert CHANGED_FILES_HEADING in listed
+    assert "- notes.py\n- tests/test_notes.py" in listed
+
+
+def test_long_changed_file_lists_are_capped(registry):
+    from sati.executors import AgentTask
+    from sati.prompts import MAX_LISTED_CHANGED_FILES, agent_user_prompt
+
+    paths = tuple(f"f{n}.py" for n in range(MAX_LISTED_CHANGED_FILES + 5))
+    prompt = agent_user_prompt(AgentTask(registry.get("code-review-agent"), "r", "o", (), (),
+                                         "m", changed_files=paths))
+    assert f"- f{MAX_LISTED_CHANGED_FILES - 1}.py" in prompt
+    assert f"- f{MAX_LISTED_CHANGED_FILES}.py" not in prompt
+    assert "and 5 more" in prompt
+
+
+# --------------------------------------------------- claims and evidence
+def test_cited_paths_and_test_names_are_extracted():
+    from sati.evidence import cited_paths, cited_test_names
+
+    text = "See notes.py:12, src\\app\\b.ts and tests/test_notes.py::test_count_by_tag."
+    assert cited_paths(text) == ("notes.py", "src/app/b.ts", "tests/test_notes.py")
+    assert cited_test_names(text) == ("test_count_by_tag",)
+    # Product names and URLs are not project files.
+    assert cited_paths("Uses Node.js and Vue.js, see https://example.com/docs/a.html") == ()
+
+
+def _evidence_script(evidence):
+    tests = "def test_count_by_tag():\n    assert True\n"
+    return {"python-developer": ExecutionResult("done", "ok", changes=(change("notes.py"),)),
+            "unit-testing-agent": ExecutionResult("tests", "ok", changes=(
+                change("tests/test_notes.py", tests),)),
+            "code-review-agent": lambda task: ExecutionResult("reviewed", "review", criteria_results=(
+                CriterionResult(task.criteria[0], True, evidence),))}
+
+
+@pytest.mark.parametrize("evidence", [
+    "count_by_tag in notes.py:3",
+    "covered by tests/test_notes.py::test_count_by_tag",
+    "./NOTES.py works",  # path style and case differ from the project file
+])
+def test_met_criteria_with_real_evidence_pass(registry, tmp_path, evidence):
+    report = orchestrator(registry, EditingCalls(_evidence_script(evidence)),
+                          root=tmp_path).run(FIX)
+    assert report.succeeded, report.escalations
+
+
+@pytest.mark.parametrize("evidence,missing", [
+    ("implemented in ghost.py:4", "ghost.py"),
+    ("test_ghost_behaviour passes", "test_ghost_behaviour"),
+])
+def test_met_criteria_citing_missing_evidence_are_unverified(registry, tmp_path, evidence,
+                                                              missing):
+    executor = EditingCalls(_evidence_script(evidence))
+    report = orchestrator(registry, executor, root=tmp_path).run(FIX)
+    assert not report.succeeded and "unverified" in report.unmet_criteria[0]
+    assert missing in report.unmet_criteria[0]
+    assert not executor.ran("build-error-resolver")  # the review is wrong, not the code
+
+
+def test_met_criteria_without_any_citation_are_flagged(registry, tmp_path):
+    report = orchestrator(registry, EditingCalls(_evidence_script("it works")),
+                          root=tmp_path).run(FIX)
+    assert report.succeeded
+    assert any("no file or test cited" in e for e in report.escalations)
+
+
+def test_claimed_file_changes_must_match_the_applied_changes(registry, tmp_path):
+    script = {"python-developer": ExecutionResult(
+        "Added count_by_tag to notes.py and updated store.py. Read config.py only.", "ok",
+        changes=(change("notes.py"),))}
+    report = orchestrator(registry, EditingCalls(script), root=tmp_path).run(FIX)
+    claims = [e for e in report.escalations if "did not change" in e]
+    assert len(claims) == 1 and "store.py" in claims[0]
+    assert "notes.py" not in claims[0] and "config.py" not in claims[0]
+
+
+def test_claimed_changes_without_any_change_are_escalated(registry, tmp_path):
+    script = {"python-developer": ExecutionResult("Implemented count_by_tag.", "ok")}
+    report = orchestrator(registry, EditingCalls(script), root=tmp_path).run(FIX)
+    assert any("claims changes but changed no files" in e for e in report.escalations)
+
+
+# ------------------------------------------------------------ findings
+def _findings_script(*rounds):
+    """code-review-agent reports ``rounds[n]`` (a tuple of Findings) on its n-th run."""
+    queue = list(rounds)
+
+    def review(task):
+        return ExecutionResult("reviewed", "review", findings=queue.pop(0) if queue else ())
+    return {"code-review-agent": review,
+            "python-developer": ExecutionResult("done", "ok", changes=(change("notes.py"),)),
+            "build-error-resolver": ExecutionResult("fixed", "ok",
+                                                    changes=(change("fix.py", "y"),))}
+
+
+SQLI = Finding("critical", "notes.py", 12, "SQL built with an f-string", "use parameters")
+
+
+def test_blocking_findings_trigger_a_fix_and_a_re_check(registry, tmp_path):
+    executor = EditingCalls(_findings_script((SQLI,), ()))
+    report = orchestrator(registry, executor, root=tmp_path).run(FIX)
+    assert len(executor.ran("code-review-agent")) == 2
+    (resolver,) = executor.ran("build-error-resolver")
+    assert any("SQL built with an f-string" in text and "notes.py:12" in text
+               for _, text in resolver.upstream)
+    assert report.open_findings == () and report.succeeded
+
+
+def test_unresolved_blocking_findings_make_the_run_incomplete(registry, tmp_path):
+    executor = EditingCalls(_findings_script(*[(SQLI,)] * 10))
+    report = orchestrator(registry, executor, root=tmp_path).run(FIX)
+    assert report.open_findings and "notes.py:12" in report.open_findings[0]
+    assert not report.succeeded and report_status(report) == "INCOMPLETE"
+    assert any("findings not resolved" in e for e in report.escalations)
+    from sati.reporting import report_summary
+    assert report_summary(report)["open_findings"] == list(report.open_findings)
+
+
+def test_agents_are_told_to_report_defects_as_findings(registry):
+    for agent_id in ("code-review-agent", "appsec-reviewer", "python-developer"):
+        assert "in findings" in agent_system_prompt(registry.get(agent_id))
+
+
+@pytest.mark.parametrize("finding", [
+    Finding("medium", "notes.py", 3, "long function", "split it"),
+    Finding("critical", "legacy.py", 9, "old bug outside this change", "fix later"),
+])
+def test_minor_or_out_of_scope_findings_are_only_reported(registry, tmp_path, finding):
+    executor = EditingCalls(_findings_script((finding,)))
+    report = orchestrator(registry, executor, root=tmp_path).run(FIX)
+    assert not executor.ran("build-error-resolver")
+    assert report.succeeded and any("[FINDINGS]" in e for e in report.events)
+
+
+def test_findings_match_changed_files_whatever_the_path_style():
+    from sati.findings import blocking_in_scope
+
+    found = (Finding("high", ".\\notes.py", 1, "i", "f"), Finding("low", "notes.py", 1, "i", "f"))
+    assert blocking_in_scope(found, ["notes.py"]) == (found[0],)
+
+
+def test_findings_parse_and_survive_the_cache_and_checkpoint():
+    data = {"summary": "s", "deliverable": "d", "status": "completed",
+            "sensitive_actions": [], "additional_expertise": [], "handover": "",
+            "acceptance_criteria": [], "criteria_results": [],
+            "findings": [{"severity": "high", "file": "a.py", "line": 4, "issue": "i",
+                          "fix": "f"}]}
+    result = parse_result(data, {})
+    assert result.findings == (Finding("high", "a.py", 4, "i", "f"),)
+    assert result_from_dict(result_to_dict(result)).findings == result.findings
+    from sati.session import decode_result, encode_result
+    assert decode_result(json.loads(json.dumps(encode_result(result)))).findings == result.findings
+    assert parse_result({k: v for k, v in data.items() if k != "findings"}, {}).findings == ()
+    with pytest.raises(ValueError):
+        parse_result({**data, "findings": [{**data["findings"][0], "severity": "urgent"}]}, {})
+
+
 # ------------------------------------------------------------- lessons
+def _seed_lessons(state, *entries):
+    state.mkdir(parents=True, exist_ok=True)
+    (state / "lessons.json").write_text(json.dumps({"lessons": list(entries)}), encoding="utf-8")
+
+
+PITFALL = {"name": "notes-connect", "pattern": "", "phases": ["BUILD"], "approved": True,
+           "advice": "Open the database only through NoteStore.connect()."}
+
+
+def test_approved_lessons_reach_agents_of_their_phase_up_front(registry, tmp_path):
+    state = tmp_path / "state"
+    _seed_lessons(state, PITFALL, {**PITFALL, "name": "draft", "approved": False,
+                                   "advice": "unreviewed guess"})
+    executor = EditingCalls({"python-developer": ExecutionResult(
+        "done", "ok", changes=(change("notes.py"),))})
+    orchestrator(registry, executor, root=tmp_path / "p", state_dir=state).run(FIX)
+    (build,) = executor.ran("python-developer")
+    assert PITFALL["advice"] in build.lessons and "unreviewed guess" not in build.lessons
+    assert executor.ran("requirements-analyst")[0].lessons == ()
+
+
+def test_lessons_appear_in_the_prompt_and_are_capped(registry):
+    from sati.executors import AgentTask
+    from sati.lessons import MAX_UPFRONT_LESSONS
+    from sati.prompts import LESSONS_HEADING, agent_user_prompt
+    task = AgentTask(registry.get("python-developer"), "r", "o", (), (), "m",
+                     lessons=("Close what you open.",))
+    assert LESSONS_HEADING in agent_user_prompt(task)
+    store = LessonStore()
+    store._entries = [{**PITFALL, "name": f"l{n}", "advice": f"a{n}"} for n in range(9)]
+    assert len(store.for_phase(Phase.BUILD)) == MAX_UPFRONT_LESSONS
+
+
+def test_upfront_lessons_never_match_failure_output():
+    store = LessonStore()
+    store._entries = [PITFALL]
+    assert "notes-connect" not in [lesson.name for lesson in store.matching("AssertionError")]
+
+
+def test_escalated_problems_become_candidate_lessons(registry, tmp_path):
+    state = tmp_path / "state"
+    script = {"python-developer": ExecutionResult("Added count_by_tag to store.py.", "ok",
+                                                  changes=(change("notes.py"),))}
+    for run in range(2):
+        orchestrator(registry, EditingCalls(script), root=tmp_path / f"p{run}",
+                     state_dir=state).run(FIX)
+    entries = LessonStore(state / "lessons.json").entries
+    claim = next(e for e in entries if e["name"] == "false-claim-build")
+    assert claim["phases"] == ["BUILD"] and not claim["approved"] and claim["seen"] == 2
+    assert "store.py" in claim["example"]
+
+
+def test_lesson_outcomes_are_tracked_per_run(registry, tmp_path):
+    state = tmp_path / "state"
+    _seed_lessons(state, PITFALL)
+    executor = EditingCalls({"python-developer": ExecutionResult(
+        "done", "ok", changes=(change("notes.py"),))})
+    report = orchestrator(registry, executor, root=tmp_path / "p", state_dir=state).run(FIX)
+    stats = LessonStore(state / "lessons.json").stats["notes-connect"]
+    assert stats == {"runs": 1, "succeeded": int(report.succeeded)}
+
+
 def test_builtin_lessons_match_round_two_failures():
     store = LessonStore()
     assert [lesson.name for lesson in store.matching("1 xpassed (strict)")] == [
@@ -392,7 +630,8 @@ def test_red_tests_after_all_rounds_propose_a_lesson(registry, tmp_path):
                           test_command=check).run(FIX)
     assert not report.succeeded
     entries = LessonStore(state / "lessons.json").entries
-    assert entries[0]["pattern"] == "ZeroDivisionError" and entries[0]["approved"] is False
+    proposed = next(e for e in entries if e["pattern"] == "ZeroDivisionError")
+    assert proposed["approved"] is False
 
 
 # ------------------------------------------------- context and prompts
@@ -437,7 +676,37 @@ def test_discovery_agents_are_not_told_to_write_code(registry):
 def test_remits_belong_to_registered_agents(registry):
     assert set(REMITS) <= {s.agent_id for s in registry.all()}
     assert "criteria_results" in agent_system_prompt(registry.get("code-review-agent"))
-    assert "Working standards" not in agent_system_prompt(registry.get("docker-agent"))
+
+
+def test_every_agent_has_a_remit(registry):
+    # Agent review (item 5): only 25 of 202 agents had a remit; the rest knew only
+    # their title and trigger keywords.
+    from sati.remits import remit_for
+    missing = [s.agent_id for s in registry.all() if not remit_for(s)]
+    assert missing == []
+
+
+def test_domain_defaults_cover_exactly_the_registry_domains(registry):
+    from sati.remits import DOMAIN_REMITS
+    assert set(DOMAIN_REMITS) == {s.domain for s in registry.all()}
+
+
+def test_an_agents_own_remit_wins_over_its_domain_default(registry):
+    from sati.remits import DOMAIN_REMITS, remit_for
+    reviewer = registry.get("code-review-agent")
+    assert remit_for(reviewer) == REMITS["code-review-agent"]
+    docker = registry.get("docker-agent")
+    assert remit_for(docker) == DOMAIN_REMITS[docker.domain]
+    assert "Working standards" in agent_system_prompt(docker)
+
+
+def test_domain_defaults_do_not_ask_for_criteria_or_overlap_other_roles():
+    # Criteria come from the analyst and verdicts from the verifier only; a default
+    # given to dozens of agents must not ask them all for those.
+    from sati.remits import DOMAIN_REMITS
+    for domain, remit in DOMAIN_REMITS.items():
+        assert "acceptance_criteria" not in remit and "criteria_results" not in remit, domain
+        assert len(remit.split()) <= 70, domain  # a remit, not a second prompt
 
 
 # ------------------------------------------------------------ contract
@@ -503,6 +772,66 @@ def test_report_and_docs_roles_in_edit_phases_skip_the_quality_standard(registry
         assert CODE_QUALITY_STANDARD in agent_system_prompt(registry.get(agent_id))
     for agent_id in NON_CODE_ROLES:  # no stale or pointless entries
         assert registry.get(agent_id).phase in EDIT_PHASES
+
+
+def test_quality_standard_does_not_ask_agents_to_run_tests():
+    # Agents have no shell (Read, Grep, Glob, Edit, Write); the Master runs the tests.
+    from sati.standards import CODE_QUALITY_STANDARD
+    assert "unless you ran them" not in CODE_QUALITY_STANDARD
+    assert "cannot run commands" in CODE_QUALITY_STANDARD
+    assert "never claim that tests pass" in CODE_QUALITY_STANDARD
+
+
+def test_test_writers_are_derived_from_the_registry(registry):
+    from sati.standards import writes_tests
+    writers = {s.agent_id for s in registry.all() if writes_tests(s)}
+    assert {"unit-testing-agent", "integration-testing-agent", "regression-tester"} <= writers
+    assert not writers & {"code-review-agent", "qa-manager", "test-coverage-analyst",
+                          "python-developer", "appsec-reviewer"}
+
+
+def _test_ownership(executor, agent_id):
+    (task,) = executor.ran(agent_id)
+    return task.test_ownership
+
+
+def test_build_agents_leave_tests_to_the_testing_agent(registry, tmp_path):
+    executor = EditingCalls({"python-developer": ExecutionResult(
+        "done", "ok", changes=(change("notes.py"),))})
+    orchestrator(registry, executor, root=tmp_path).run(FIX)
+    build = _test_ownership(executor, "python-developer")
+    assert "Unit Testing Agent writes the tests" in build and "Do not add tests" in build
+    assert "you own the tests" in _test_ownership(executor, "unit-testing-agent")
+    assert "report missing tests as findings" in _test_ownership(executor, "code-review-agent")
+
+
+def test_build_agents_write_tests_when_no_testing_agent_runs(registry, tmp_path):
+    executor = EditingCalls()
+    orchestrator(registry, executor, root=tmp_path).execute(
+        FIX, _plan_without(registry, FIX, "unit-testing-agent"))
+    assert "write the tests yourself" in _test_ownership(executor, "python-developer")
+    assert _test_ownership(executor, "code-review-agent") == ""
+
+
+def test_test_ownership_reaches_the_prompt_and_skips_read_only_work(registry, tmp_path):
+    from sati.executors import AgentTask
+    from sati.prompts import agent_user_prompt
+    task = AgentTask(registry.get("python-developer"), "r", "o", (), (), "m",
+                     test_ownership="Tests: X writes the tests.")
+    assert "Tests: X writes the tests." in agent_user_prompt(task)
+    executor = EditingCalls()
+    orchestrator(registry, executor, root=tmp_path).run(
+        "Explain how the orchestrator retries failed agents")
+    assert all(t.test_ownership == "" for t in executor.tasks)
+
+
+def _plan_without(registry, request, agent_id):
+    from sati.models import ActivationPlan, Stage
+    plan = orchestrator(registry, Calls()).plan(request)
+    stages = tuple(Stage(s.phase, tuple(a for a in s.agent_ids if a != agent_id))
+                   for s in plan.stages)
+    return ActivationPlan(plan.analysis, tuple(s for s in stages if s.agent_ids),
+                          plan.not_required_count)
 
 
 def test_verifier_checks_the_quality_gate_after_a_build(registry):

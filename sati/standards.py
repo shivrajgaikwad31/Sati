@@ -10,6 +10,8 @@ goes through the same fix-and-re-check round as any other unmet criterion.
 
 from __future__ import annotations
 
+from sati.models import EDIT_PHASES, AgentSpec, Phase
+
 CODE_QUALITY_STANDARD = (
     "Code quality standard: read the surrounding code first and follow its conventions, "
     "layout and style; reuse what exists instead of duplicating it. Make the smallest change "
@@ -17,9 +19,10 @@ CODE_QUALITY_STANDARD = (
     "focused and nesting shallow, and add an abstraction only when a second use needs it. "
     "Validate input at boundaries; handle errors explicitly and never swallow them. No "
     "hard-coded secrets, paths or settings. Comment only what the code cannot say. No "
-    "placeholder or fake implementations, no unused code or debug output. Cover new "
-    "behaviour, edge cases and error paths with tests. Never claim tests pass unless you ran "
-    "them and read the result."
+    "placeholder or fake implementations, no unused code or debug output. New behaviour "
+    "needs tests covering edge cases and error paths; your task says who writes them. You "
+    "cannot run commands: the Master runs the test suite after your work, so never claim "
+    "that tests pass; say which tests you added and what they check."
 )
 
 # Agents in an edit phase whose deliverable is a report, decision or prose, not code.
@@ -41,6 +44,42 @@ NON_CODE_ROLES: frozenset[str] = frozenset({
     "onboarding-guide-writer", "knowledge-base-curator", "support-runbook-writer",
     "user-manual-writer",
 })
+
+TEST_DOMAIN = "quality"
+
+
+def writes_tests(spec: AgentSpec) -> bool:
+    """Test-writing roles, derived from the registry rather than a hand-kept list."""
+    return (spec.phase == Phase.VERIFY and spec.domain == TEST_DOMAIN
+            and spec.agent_id not in NON_CODE_ROLES)
+
+
+def test_ownership(spec: AgentSpec, writers: list[str]) -> str:
+    """Who writes the tests in this run, from ``spec``'s point of view.
+
+    Agent review (item 4): the standard told build agents to write tests while the
+    unit-testing agent wrote them too, inviting duplicate tests and edit conflicts.
+    ``writers`` are the names of the test-writing agents in the run.
+    """
+    if spec.phase not in EDIT_PHASES or spec.agent_id in NON_CODE_ROLES:
+        return ""
+    if writes_tests(spec):
+        return ("Tests: you own the tests for this change; cover the behaviour, edge cases "
+                "and error paths the build agents list in their handover.")
+    named = ", ".join(writers)
+    verb = "writes" if len(writers) == 1 else "write"
+    if spec.phase == Phase.BUILD:
+        if writers:
+            return (f"Tests: {named} {verb} the tests in this run. Do not add tests "
+                    "yourself; make the code testable and list in handover the behaviour, "
+                    "edge cases and error paths to cover.")
+        return ("Tests: no testing agent is in this run, so write the tests yourself for "
+                "new behaviour, edge cases and error paths.")
+    if writers:
+        return (f"Tests: {named} {verb} the tests in this run; report missing tests as "
+                "findings instead of writing them.")
+    return ""
+
 
 # Checked by the verifier on every code change. Grouped so the review stays short:
 # readability and consistency, robustness and security, then completeness.

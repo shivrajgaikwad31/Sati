@@ -11,9 +11,10 @@ from typing import Any
 
 from sati.analyzer import AnalysisError, apply_selection_policy, tokenize
 from sati.intent import Intent, classify_intent
-from sati.models import (MASTER_ONLY_ACTIONS, Complexity, CriterionResult, ExecutionResult,
-                         Selection, SensitiveAction, TaskAnalysis)
+from sati.models import (MASTER_ONLY_ACTIONS, SEVERITIES, Complexity, CriterionResult,
+                         ExecutionResult, Finding, Selection, SensitiveAction, TaskAnalysis)
 from sati.registry import AgentRegistry
+from sati.remits import REMITS
 
 ANALYZER_INSTRUCTIONS = (
     "You are the Master Orchestrator of a software engineering platform. "
@@ -52,16 +53,39 @@ EXECUTOR_SCHEMA: dict[str, Any] = {
                 "additionalProperties": False,
             },
         },
+        # Defects the agent found; critical/high ones in changed files get a fix round.
+        "findings": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"severity": {"type": "string", "enum": list(SEVERITIES)},
+                               "file": {"type": "string"}, "line": {"type": "integer"},
+                               "issue": {"type": "string"}, "fix": {"type": "string"}},
+                "required": ["severity", "file", "line", "issue", "fix"],
+                "additionalProperties": False,
+            },
+        },
     },
     "required": ["summary", "deliverable", "status", "sensitive_actions", "additional_expertise",
-                 "handover", "acceptance_criteria", "criteria_results"],
+                 "handover", "acceptance_criteria", "criteria_results", "findings"],
     "additionalProperties": False,
 }
 
 
+def _what_it_does(agent_id: str) -> str:
+    """First sentence of an agent's own remit: what it does, beyond its keywords.
+
+    Agent review (item 8): the analyzer chose between agents by their trigger words
+    alone. Domain defaults are left out: they are the same for a whole domain.
+    """
+    remit = REMITS.get(agent_id, "")
+    first = remit.split(". ", 1)[0].rstrip(".")
+    return f" | does: {first}" if first else ""
+
+
 def analyzer_system_prompt(registry: AgentRegistry) -> str:
     catalog = "\n".join(f"{s.agent_id} | {s.domain} | {s.phase.name} | {s.description}"
-                        for s in registry.all())
+                        f"{_what_it_does(s.agent_id)}" for s in registry.all())
     return ANALYZER_INSTRUCTIONS + catalog
 
 
@@ -139,5 +163,14 @@ def parse_result(data: dict[str, Any], usage: dict[str, int]) -> ExecutionResult
         criteria_results=tuple(
             CriterionResult(str(r["criterion"]), bool(r["met"]), str(r.get("evidence", "")))
             for r in data.get("criteria_results") or ()),
+        findings=tuple(_parse_finding(f) for f in data.get("findings") or ()),
         **usage,
     )
+
+
+def _parse_finding(data: dict[str, Any]) -> Finding:
+    severity = str(data["severity"]).lower()
+    if severity not in SEVERITIES:
+        raise ValueError(f"unknown finding severity {data['severity']!r}")
+    return Finding(severity=severity, file=str(data["file"]), line=int(data.get("line") or 0),
+                   issue=str(data["issue"]), fix=str(data.get("fix") or ""))

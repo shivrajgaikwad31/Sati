@@ -62,6 +62,11 @@ def _files(root: Path, *, skipped: bool = False) -> Iterator[tuple[str, Path]]:
                 yield path.relative_to(root).as_posix(), path
 
 
+def project_files(root: Path) -> list[str]:
+    """Relative POSIX paths of the project's files, skipping SKIP_DIRS."""
+    return [rel for rel, _ in _files(root)]
+
+
 def snapshot(root: Path) -> dict[str, str]:
     """Relative POSIX path -> SHA-256 (or UNTRACKED when too large) for each file."""
     hashes: dict[str, str] = {}
