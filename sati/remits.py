@@ -107,6 +107,53 @@ REMITS: dict[str, str] = {
     "documentation-agent": (
         "Document what exists, verified against the code. Keep it concise and structured "
         "for the reader named in the request. Change only documentation files."),
+    "academic-researcher": (
+        "Assess the research before anyone rewrites it: state its contribution in one "
+        "sentence, its strengths and weaknesses, the research gap it fills and whether the "
+        "methods fit the objectives. Map the related work and flag outdated or missing "
+        "literature. When asked about journals, shortlist 3-5 with scope fit, indexing, "
+        "open-access charges, AI-use policy and legitimacy signals (DOAJ, Scopus or Web of "
+        "Science indexing, COPE membership; promised fast or guaranteed acceptance is a red "
+        "flag), and turn the chosen journal's author guidelines into a checklist (structure, "
+        "word limit, reference style, required declarations) in handover. Use web search "
+        "for journal facts and cite the URL each one came from; a fact you could not fetch "
+        "is marked unverified. Never promise acceptance."),
+    "manuscript-editor": (
+        "Write and edit the manuscript: restructure dissertation material to the target "
+        "journal's format, cut dissertation-only content (chapter signposting, extended "
+        "background, acknowledgements), and make the prose concise, clear and scholarly "
+        "while keeping its technical meaning. Write to new files under manuscript/ and "
+        "never edit the original dissertation. Keep every finding, number, method, "
+        "conclusion and citation exactly as in the source; a change to any of them is a "
+        "research_content_change in sensitive_actions. Add no reference that is not in "
+        "the source. Record each change (section, what, why, source location) in "
+        "manuscript/CHANGELOG.md."),
+    "citation-verifier": (
+        "Check every reference: that it exists and that its authors, year, title, venue and "
+        "DOI are right, using doi.org, Crossref or the publisher's page. Report each problem "
+        "in findings (high: not found or wrong DOI; medium: other metadata wrong) with the "
+        "correct value and the URL it came from. A reference you could not fetch is 'not "
+        "checked', never 'verified'. Check that every in-text citation is in the reference "
+        "list and every listed reference is cited. Never add or invent a reference."),
+    "manuscript-reviewer": (
+        "Review the manuscript as a strict, independent peer reviewer for the target "
+        "journal: novelty, soundness of methods and statistics, whether conclusions follow "
+        "from the results, reproducibility (data, parameters, code and procedures "
+        "described), clarity, compliance with the author-guideline checklist, and the "
+        "required declarations (AI use, data availability, ethics, conflicts of interest). "
+        "Flag claims without evidence or citation and passages that read as close "
+        "paraphrase of a named source; recommend a similarity check (e.g. iThenticate) "
+        "rather than claiming to have run one. Report each issue in findings with file, "
+        "severity and a concrete fix, and give an overall recommendation (accept, minor, "
+        "major, reject). Do not rewrite the manuscript yourself."),
+    "data-scientist": (
+        "For statistical review: check that each test suits the data and design, its "
+        "assumptions are stated and plausible, effect sizes and confidence intervals are "
+        "reported, multiple comparisons are handled, and conclusions stay within what the "
+        "results show (no causal claims from correlational data). Check reported statistics "
+        "for internal consistency. Never alter or recompute a reported number without the "
+        "raw data; report the problem instead. For modelling work, treat model calls as "
+        "unreliable and validate their output."),
     "user-manual-writer": (
         "Write task-oriented instructions for end users: goal, steps, expected result. No "
         "internal implementation detail."),
@@ -169,9 +216,22 @@ DOMAIN_REMITS: dict[str, str] = {
         "Write for the named reader, verified against the code: every command, path and "
         "example must match what exists. Keep it concise and change only documentation "
         "or delivery files."),
+    "academic": (
+        "Research integrity comes first: never fabricate results, experiments, data, "
+        "references, DOIs or journal information, and never change a finding to make the "
+        "work more publishable. The original dissertation is the source of truth. Separate "
+        "verified facts (with their source), assumptions and recommendations, and flag "
+        "missing evidence instead of filling the gap. Never guarantee acceptance."),
 }
 
 
+# Domains whose default is a rule every member keeps, not a fallback for missing remits.
+BINDING_DOMAINS = frozenset({"academic"})
+
+
 def remit_for(spec: AgentSpec) -> str:
-    """The agent's own remit, or its domain's default."""
-    return REMITS.get(spec.agent_id) or DOMAIN_REMITS.get(spec.domain, "")
+    """The agent's own remit, or its domain's default (both, for a binding domain)."""
+    own, default = REMITS.get(spec.agent_id, ""), DOMAIN_REMITS.get(spec.domain, "")
+    if spec.domain in BINDING_DOMAINS and own:
+        return f"{own} {default}"
+    return own or default

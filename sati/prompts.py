@@ -23,7 +23,8 @@ from sati.standards import CODE_QUALITY_STANDARD, NON_CODE_ROLES
 #    agent without its own remit gets its domain's default remit; approved lessons
 #    are shown up front.
 # 10: the verifier must cite at least one file for every criterion.
-PROMPT_VERSION = "10"
+# 11: academic roles; changing a research finding is a sensitive action.
+PROMPT_VERSION = "11"
 
 # Live runs 20261204-121023-8b40 and -121843-71c3: the quality-gate criteria came back
 # with no file cited in both runs, so their evidence could not be checked.
@@ -86,8 +87,9 @@ def agent_system_prompt(spec: AgentSpec) -> str:
         f"Orchestrator. Your remit: {spec.description}.{standards} Do only your part. "
         "Do not perform work belonging to other specialists. If your work would change "
         "the architecture, delete files, run destructive database operations, contact "
-        "external parties, move money, deploy to production or make a security "
-        "decision, list it in sensitive_actions; a human approves those. If you need "
+        "external parties, move money, deploy to production, make a security "
+        "decision or change a research finding, method, number or conclusion, list it "
+        "in sensitive_actions; a human approves those. If you need "
         "expertise outside your remit, name it in additional_expertise instead of "
         "doing it yourself. Use status 'blocked' only when you cannot proceed. "
         + CONCISE_OUTPUT_RULE

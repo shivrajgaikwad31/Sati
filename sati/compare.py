@@ -23,7 +23,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from sati.audit import SAMPLE_CODE, SAMPLE_FILE, build_request
+from sati import academic_bench
+from sati.audit import build_request, write_samples
+from sati.claude_code import WEB_AGENTS
 from sati.executors import AgentTask, ExecutionError, Executor
 from sati.judge import Judge, format_output
 from sati.models import AgentSpec, ExecutionResult, ModelTier, Phase
@@ -43,6 +45,16 @@ GENERIC_SPEC = AgentSpec(
     phase=Phase.BUILD, triggers=frozenset(), tier=ModelTier.STANDARD,  # set per task
     description="a capable general-purpose software engineer who takes on any software "
                 "task: product, design, code, testing, security, operations and docs")
+# Academic tasks get an academic generalist. It has the web exactly when the specialist
+# does (the -web id is in COMPARE_WEB_AGENTS), so tools are not the difference.
+ACADEMIC_GENERIC_SPEC = replace(
+    GENERIC_SPEC, agent_id="generic-academic", name="Academic Assistant", domain="generic",
+    description="a capable general-purpose academic assistant who takes on any research "
+                "writing task: assessment, writing, editing, citation checks and peer review")
+GENERIC_WEB_ID = "generic-academic-web"
+COMPARE_WEB_AGENTS = WEB_AGENTS | {GENERIC_WEB_ID}
+ACADEMIC_COMPARE_AGENTS = ("academic-researcher", "manuscript-editor", "citation-verifier",
+                           "manuscript-reviewer")
 
 
 def benchmark_agents(registry: AgentRegistry, per_domain: int) -> tuple[str, ...]:
@@ -60,6 +72,10 @@ def benchmark_agents(registry: AgentRegistry, per_domain: int) -> tuple[str, ...
 
 def generic_for(spec: AgentSpec) -> AgentSpec:
     """The generic agent, in the specialist's phase (same permissions) and tier."""
+    if academic_bench.is_academic(spec):
+        agent_id = GENERIC_WEB_ID if spec.agent_id in WEB_AGENTS else "generic-academic"
+        return replace(ACADEMIC_GENERIC_SPEC, agent_id=agent_id, phase=spec.phase,
+                       tier=spec.tier)
     return replace(GENERIC_SPEC, phase=spec.phase, tier=spec.tier)
 
 
@@ -81,11 +97,16 @@ def _run_side(spec: AgentSpec, request: str, executor: Executor) -> ExecutionRes
         return str(exc)[:ERROR_CHARS] or "failed"
 
 
-def _side_record(outcome: ExecutionResult | str) -> dict[str, Any]:
+def _side_record(spec: AgentSpec, outcome: ExecutionResult | str) -> dict[str, Any]:
     if isinstance(outcome, str):
         return {"error": outcome, "tokens": 0, "turns": 0}
-    return {"tokens": outcome.total_tokens, "turns": outcome.turns,
-            "summary": outcome.summary[:ERROR_CHARS]}
+    record = {"tokens": outcome.total_tokens, "turns": outcome.turns,
+              "summary": outcome.summary[:ERROR_CHARS]}
+    if academic_bench.is_academic(spec):  # objective scores beside the judge's
+        record["defects"] = list(academic_bench.defects_found(_text(outcome)))
+        record["fidelity_problems"] = list(academic_bench.fidelity_problems(
+            outcome.deliverable))
+    return record
 
 
 def _text(outcome: ExecutionResult) -> str:
@@ -99,7 +120,7 @@ def compare_one(spec: AgentSpec, executor: Executor, judge: Judge) -> dict[str, 
     record: dict[str, Any] = {
         "agent_id": spec.agent_id, "domain": spec.domain, "model": COMPARE_MODEL,
         "tested_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        **{name: _side_record(outcome) for name, outcome in sides.items()},
+        **{name: _side_record(spec, outcome) for name, outcome in sides.items()},
     }
     failed = [name for name, outcome in sides.items() if isinstance(outcome, str)]
     if failed:
@@ -138,7 +159,7 @@ def run_compare(registry: AgentRegistry, executor: Executor, judge: Judge, out_d
                 log: Callable[[str], None] = print) -> list[dict[str, Any]]:
     """Compare each agent not yet compared (or that failed); save after each one."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / SAMPLE_FILE).write_text(SAMPLE_CODE, encoding="utf-8")
+    write_samples(out_dir)
     done = {r["agent_id"]: r for r in load_compare(out_dir)
             if r.get("winner") not in ("none", "unjudged")}
     todo = [registry.get(a) for a in agents if a not in done]

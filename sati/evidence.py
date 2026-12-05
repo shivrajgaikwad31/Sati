@@ -17,7 +17,8 @@ from sati import workspace
 from sati.findings import normalise_path
 
 CODE_EXTENSIONS = ("py|pyi|js|jsx|ts|tsx|mjs|cjs|java|kt|go|rs|rb|php|cs|cpp|cc|c|h|hpp|swift|"
-                   "scala|sql|sh|ps1|html|css|scss|vue|svelte|md|json|toml|yaml|yml|cfg|ini")
+                   "scala|sql|sh|ps1|html|css|scss|vue|svelte|md|json|toml|yaml|yml|cfg|ini|"
+                   "tex|bib|txt|rst")
 # A file path, optionally followed by :line. Stops at whitespace, quotes and brackets.
 PATH_PATTERN = re.compile(
     rf"(?<![\w/\\.-])((?:\.{{1,2}}[/\\])*(?:[\w.-]+[/\\])*[\w-]+\.(?:{CODE_EXTENSIONS}))"

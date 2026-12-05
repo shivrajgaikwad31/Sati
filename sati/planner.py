@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from sati.models import ActivationPlan, Phase, Stage, TaskAnalysis
-from sati.policy import CRITERIA_VERIFIER
+from sati.policy import criteria_verifier
 from sati.registry import AgentRegistry
 from sati.standards import writes_tests
 
@@ -22,13 +22,14 @@ def build_plan(
     """
     if max_parallel < 1:
         raise ValueError("max_parallel must be at least 1")
+    verifier = criteria_verifier(analysis.selected_ids)
     by_phase: dict[Phase, list[str]] = defaultdict(list)
     for agent_id in analysis.selected_ids:
         by_phase[registry.get(agent_id).phase].append(agent_id)
 
     stages: list[Stage] = []
     for phase in sorted(by_phase):
-        ids = [a for a in by_phase[phase] if a != CRITERIA_VERIFIER]
+        ids = [a for a in by_phase[phase] if a != verifier]
         # Test writers go first, so reviewers (security and others) judge the change
         # together with its tests instead of before they exist.
         writers = [a for a in ids if writes_tests(registry.get(a))]
@@ -37,9 +38,9 @@ def build_plan(
             for start in range(0, len(group), max_parallel):
                 stages.append(Stage(phase=phase,
                                     agent_ids=tuple(group[start:start + max_parallel])))
-        if CRITERIA_VERIFIER in by_phase[phase]:
+        if verifier in by_phase[phase]:
             # Last in its phase: it judges the tests and fixes the others write.
-            stages.append(Stage(phase=phase, agent_ids=(CRITERIA_VERIFIER,)))
+            stages.append(Stage(phase=phase, agent_ids=(verifier,)))
 
     return ActivationPlan(
         analysis=analysis,

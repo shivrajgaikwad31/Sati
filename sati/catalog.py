@@ -1,4 +1,4 @@
-"""The 156 registered specialised agents.
+"""The registered specialised agents (156 original roles plus added ones).
 
 Each entry: (agent_id, trigger keywords, phase override, tier override).
 Trigger keywords are matched against the user's request by the analyzer.
@@ -296,6 +296,27 @@ ADDED_ROLES: dict[str, tuple[Entry, ...]] = {
     "docs-and-delivery": (
         ("user-manual-writer", "user-manual user-guide end-user-docs", None, None),  # 132
     ),
+    # Dissertation to journal paper (audit/round-3/ACADEMIC_PUBLICATION_AUDIT.md).
+    # No bare "journal" (sati/journal.py), "review" or "paper": code requests use them.
+    # Words that only say the work is academic ("dissertation", "thesis") are not
+    # triggers: sati.academic uses them to choose the plan's shape instead.
+    "academic": (
+        ("academic-researcher", "literature-review academic-research related-work "
+         "research-gap research-contribution research-quality journal-paper "
+         "journal-selection which-journal target-journal author-guidelines predatory",
+         None, None),
+        ("manuscript-editor", "proofread proofreading copy-edit copyedit academic-writing "
+         "academic-tone", P.BUILD, T.STANDARD),
+        ("citation-verifier", "citation citations references bibliography doi dois "
+         "reference-list", P.VERIFY, T.LIGHT),
+        ("manuscript-reviewer", "peer-review reviewer-comments journal-submission plagiarism "
+         "paraphrase paraphrasing submission-ready", P.VERIFY, None),
+    ),
+}
+
+# Domains that hold only added roles: (default phase, default tier).
+ADDED_DOMAINS: dict[str, tuple[Phase, ModelTier]] = {
+    "academic": (P.DISCOVERY, T.DEEP),
 }
 
 
@@ -306,6 +327,9 @@ def _title(agent_id: str) -> str:
 def _entries():
     for domain, (phase, tier, entries) in CATALOG.items():
         for entry in entries + ADDED_ROLES.get(domain, ()):
+            yield domain, phase, tier, entry
+    for domain, (phase, tier) in ADDED_DOMAINS.items():
+        for entry in ADDED_ROLES[domain]:
             yield domain, phase, tier, entry
 
 

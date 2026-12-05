@@ -1,6 +1,6 @@
 # Sati: Master Orchestrator Agent
 
-One central **Master Orchestrator** manages a pool of **202 registered specialised
+One central **Master Orchestrator** manages a pool of **206 registered specialised
 agents**. For each request it activates **only** the agents that request needs.
 Every other agent stays `INACTIVE`.
 
@@ -21,7 +21,7 @@ request ──► Master Orchestrator
 ```bash
 pip install -e ".[dev]"
 
-python -m sati agents                       # list the 202 registered agents
+python -m sati agents                       # list the 206 registered agents
 python -m sati plan "Add Google authentication to my existing React and FastAPI application."
 python -m sati run  "Containerise the API with Docker and deploy to production"   # dry run
 python -m sati run  "..." --executor claude --analyzer claude                     # real agents
@@ -110,10 +110,51 @@ Claude API directly and need `ANTHROPIC_API_KEY`. If any Claude analyzer
 fails, the Master falls back to the offline heuristic analyzer and records
 this in the plan notes.
 
+## Dissertation to journal paper
+
+Academic requests get an *academic plan*: academic agents only, plus field
+specialists (statistics, ML ...) who read but never edit. No code companions run.
+Design and rationale: `audit/round-3/ACADEMIC_PUBLICATION_AUDIT.md`.
+
+| Agent | Stage | Does |
+|---|---|---|
+| `academic-researcher` | DISCOVERY | assesses the research, literature and gap; shortlists journals; turns author guidelines into a checklist (web search) |
+| `manuscript-editor` | BUILD | the only writer: converts and edits into `manuscript/`, logs every change in `manuscript/CHANGELOG.md` |
+| `citation-verifier` | VERIFY | checks each reference exists and is correct (web fetch) |
+| `manuscript-reviewer` | VERIFY, last | independent peer review; checks fidelity, attribution and journal compliance |
+
+Put the dissertation in Markdown or LaTeX, one file per chapter (convert a `.docx`
+once, e.g. `pandoc thesis.docx -o thesis/thesis.md`). Then work in two runs:
+
+```bash
+# 1. Assess and shortlist journals (read-only)
+sati run "Assess my dissertation and shortlist journals for it" --executor claude-code
+
+# 2. Convert for the journal you chose; thesis/ can never be changed
+sati run "Convert my MSc dissertation into a journal paper" --executor claude-code \
+    --allow-edits --source thesis --target-journal "Journal Name"
+```
+
+Safeguards: a change to any `--source` file is refused; after the editor's work the
+Master checks, with no model call, that the manuscript adds no number or citation the
+dissertation does not contain (`provenance.py`), and sends findings back to the editor;
+a change to a finding, method or conclusion (`research_content_change`) always needs
+your approval, even in AUTO mode. Sati never guarantees acceptance and does not run a
+plagiarism check: use your institution's similarity tool before submitting.
+
+The provenance check is a safety net, not proof: a number counts as sourced if it
+appears anywhere in the dissertation's body (reference lists do not count), so an
+invented value that happens to appear elsewhere passes; derived values (a percentage
+computed from counts) are flagged for you to confirm. `sati resume` keeps the run's
+`--source` paths from its checkpoint.
+
+Benchmark the academic agents against a generic academic assistant on a seeded
+dissertation excerpt: `sati compare --academic --out audit/compare_academic`.
+
 ## Example plan
 
 ```
-Activated:     9 of 202 agents (193 stay INACTIVE)
+Activated:     9 of 206 agents (197 stay INACTIVE)
 Stage 1 - DISCOVERY   Requirements Analyst
 Stage 2 - DESIGN      Software Architect
 Stage 3 - BUILD       Frontend Developer, Backend Developer, Authentication Authorisation Agent
@@ -125,7 +166,7 @@ Stage 4 - VERIFY      Api Security Agent, Unit Testing Agent, Integration Testin
 | Rule | Where |
 |---|---|
 | Exactly one Master Agent; only it changes agent state | `orchestrator.py` (`_set` is the only caller of `lifecycle.transition`) |
-| 202 registered agents (the original 156 plus 46 added roles), read-only, default `INACTIVE` | `catalog.py`, `registry.py` (count checked at load) |
+| 206 registered agents (the original 156 plus 50 added roles), read-only, default `INACTIVE` | `catalog.py`, `registry.py` (count checked at load) |
 | Lifecycle `INACTIVE → SELECTED → QUEUED → ACTIVE → REVIEW → COMPLETED`, plus `FAILED` and `STOPPED` | `lifecycle.py` (illegal transitions raise) |
 | Only necessary agents | `analyzer.py`: keyword scoring, one agent per overlapping framework domain, companion rules |
 | Stages and parallelism | `planner.py`: phases run in order; agents in a phase run in parallel, up to `--max-concurrency` |
@@ -146,7 +187,7 @@ and the Master decides whether to act on it.
 ## Extending
 
 * **Add or adjust agents:** edit `sati/catalog.py`. The registry checks for
-  exactly 202 agents, so change `EXPECTED_AGENT_COUNT` in `registry.py` if the
+  exactly 206 agents, so change `EXPECTED_AGENT_COUNT` in `registry.py` if the
   pool size changes on purpose.
 * **Another LLM backend:** implement the `Executor` protocol (`execute(task) -> ExecutionResult`).
 * **Approvals from a UI or chat:** implement the `Approver` protocol.

@@ -31,9 +31,9 @@ def analyzer(registry):
 
 
 # ------------------------------------------------------------------ registry
-def test_registry_holds_exactly_202_unique_agents(registry):
-    assert len(registry) == 202
-    assert len({s.agent_id for s in registry.all()}) == 202
+def test_registry_holds_exactly_206_unique_agents(registry):
+    assert len(registry) == 206
+    assert len({s.agent_id for s in registry.all()}) == 206
 
 
 def test_registry_is_read_only(registry):
@@ -182,7 +182,7 @@ def test_plan_orders_stages_by_phase_and_splits_by_parallelism(analyzer, registr
     phases = [s.phase for s in plan.stages]
     assert phases == sorted(phases)
     assert all(len(s.agent_ids) <= 2 for s in plan.stages)
-    assert plan.not_required_count == 202 - len(analysis.selections)
+    assert plan.not_required_count == 206 - len(analysis.selections)
     assert "stay INACTIVE" in format_plan(registry, plan)
 
 
@@ -255,12 +255,12 @@ def test_every_registered_agent_is_selectable_from_its_own_keywords(registry, an
             spec.agent_id
 
 
-def test_original_156_agents_are_preserved_and_46_roles_added(registry):
+def test_original_156_agents_are_preserved_and_50_roles_added(registry):
     from sati.catalog import ADDED_ROLES, CATALOG
 
     original = [e[0] for _, (_, _, entries) in CATALOG.items() for e in entries]
     added = [e[0] for entries in ADDED_ROLES.values() for e in entries]
-    assert len(original) == 156 and len(added) == 46
+    assert len(original) == 156 and len(added) == 50
     assert not set(original) & set(added)
     assert all(a in registry for a in original + added)
     # The multi-agent specialist is an ordinary BUILD specialist, not a second Master.
@@ -285,3 +285,4 @@ def test_original_156_agents_are_preserved_and_46_roles_added(registry):
 def test_selection_regressions(analyzer, request_text, expected, unexpected):
     ids = set(analyzer.analyze(request_text).selected_ids)
     assert expected <= ids and not ids & unexpected, ids
+

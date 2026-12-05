@@ -30,13 +30,14 @@ INTERROGATIVES = frozenset("why how what where when which who whom whose is are 
                            "do did can could should would will".split())
 EXPLAIN_VERBS = frozenset("explain describe summarise summarize tell outline walk".split())
 INVESTIGATE_VERBS = frozenset("review audit assess analyse analyze investigate diagnose check "
-                              "evaluate inspect examine profile find identify".split())
+                              "evaluate inspect examine profile find identify verify".split())
 CHANGE_VERBS = frozenset("add implement fix build create write update refactor remove delete "
                          "migrate deploy containerise containerize make change modify upgrade "
                          "rename optimise optimize improve convert port replace integrate "
                          "set setup configure install document generate extend support enable "
                          "disable patch harden secure speed clean translate localise localize "
-                         "rewrite split merge move".split())
+                         "rewrite split merge move proofread edit shorten polish restructure format"
+                         .split())
 DIAGNOSE_WORDS = frozenset("why slow slower failing fails failed error errors bug bugs crash "
                            "crashes broken leak leaks wrong flaky timeout hang hangs".split())
 POLITE_PREFIX = re.compile(r"^(please\s+)?(can|could|would|will)\s+you\s+(please\s+)?(\w+)")
@@ -68,6 +69,8 @@ def classify_intent(request: str) -> Intent:
             if verb in verbs:
                 return intent
     first = words[1] if words[0] == "please" and len(words) > 1 else words[0]
+    if first == "peer":  # "Peer review my manuscript" asks for a review
+        first = "review"
     if first in EXPLAIN_VERBS:
         return Intent.QUESTION
     if first in INVESTIGATE_VERBS:

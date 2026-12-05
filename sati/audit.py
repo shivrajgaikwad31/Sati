@@ -45,6 +45,7 @@ from sati.prompts import PROMPT_VERSION
 from sati.registry import AgentRegistry
 from sati.resources import ResourceManager
 from sati.services import PlatformServices
+from sati import academic_bench
 from sati.standards import NON_CODE_ROLES
 
 RESULTS_FILE = "results.json"
@@ -145,6 +146,8 @@ QUALITY_REPORT_TASK = ("Do not write test code. Produce the report or plan your 
 
 
 def _task_for(spec: AgentSpec) -> tuple[str, tuple[tuple[str, ...], ...]]:
+    if academic_bench.is_academic(spec):  # a dissertation excerpt, not the code sample
+        return academic_bench.task_for(spec)
     if spec.phase is Phase.RELEASE and spec.domain in BUILD_DOMAINS:
         return RELEASE_TASK
     if spec.domain == "quality" and spec.agent_id in NON_CODE_ROLES:
@@ -165,6 +168,8 @@ def numbered(code: str) -> str:
 
 
 def build_request(spec: AgentSpec) -> str:
+    if academic_bench.is_academic(spec):
+        return academic_bench.build_request(spec)
     task, _ = _task_for(spec)
     return (
         f"AUDIT TEST for the {spec.name}. This is an isolated test: do not edit any files.\n"
@@ -223,7 +228,8 @@ def _own_words(spec: AgentSpec, text: str) -> str:
     The request names the agent and contains the sample code, so an answer that only
     repeats it would otherwise satisfy the role, domain and defect checks.
     """
-    source = build_request(spec).splitlines() + SAMPLE_CODE.splitlines()  # numbered or not
+    sample = academic_bench.SAMPLE_TEXT if academic_bench.is_academic(spec) else SAMPLE_CODE
+    source = build_request(spec).splitlines() + sample.splitlines()  # numbered or not
     copied = {line.strip().lower() for line in source
               if len(line.strip()) >= MIN_ECHO_LINE_CHARS}
     return "\n".join(line for line in text.splitlines() if line.strip().lower() not in copied)
@@ -279,8 +285,16 @@ def validate(spec: AgentSpec, summary: str, deliverable: str) -> dict[str, bool]
         "substantive_deliverable": len(own_deliverable.strip()) >= MIN_DELIVERABLE_CHARS,
         "role_relevant": any(_mentions(text, w) for w in _role_words(spec)),
         "domain_expectations": all(any(_mentions(text, k.lower()) for k in g) for g in groups),
-        **_defect_check(spec, defects_found(text)),
+        **(academic_bench.defect_check(spec, text, deliverable)
+           if academic_bench.is_academic(spec) else _defect_check(spec, defects_found(text))),
     }
+
+
+def write_samples(out_dir: Path) -> None:
+    """The files the audit tasks describe, so agents that open them find them."""
+    (out_dir / SAMPLE_FILE).write_text(SAMPLE_CODE, encoding="utf-8")
+    (out_dir / academic_bench.SAMPLE_FILE).write_text(academic_bench.SAMPLE_TEXT,
+                                                      encoding="utf-8")
 
 
 def _is_limit(error: str) -> bool:
@@ -411,7 +425,7 @@ def pending(registry: AgentRegistry, results: dict[str, dict],
 def run_audit(registry: AgentRegistry, executor: Executor, config: AuditConfig,
               log: Callable[[str], None] = print) -> dict[str, dict]:
     config.out_dir.mkdir(parents=True, exist_ok=True)
-    (config.out_dir / SAMPLE_FILE).write_text(SAMPLE_CODE, encoding="utf-8")
+    write_samples(config.out_dir)
     results = load_results(config.out_dir)
     todo = pending(registry, results, config.retest, config.stale, config.only)
     batches = [todo[i:i + config.batch_size] for i in range(0, len(todo), config.batch_size)]

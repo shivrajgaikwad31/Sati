@@ -44,6 +44,11 @@ LEAN_FLAGS = ("--no-session-persistence", "--setting-sources", "project",
               "--disable-slash-commands")
 READ_ONLY_TOOLS = "Read,Grep,Glob"
 EDIT_TOOLS = "Read,Grep,Glob,Edit,Write"
+# Academic agents must check journal and reference facts against live sources. Only
+# these two get the web, pre-approved: in -p mode an unapproved WebFetch is denied.
+WEB_TOOLS = "WebSearch,WebFetch"
+WEB_AGENTS = frozenset({"academic-researcher", "citation-verifier"})
+WEB_MAX_TURNS = 20  # a fetch per reference or journal page needs more turns
 ANALYZER_MODEL = "claude-opus-5-5"
 DEFAULT_TIMEOUT_SECONDS = 900
 DEFAULT_MAX_TURNS = 12
@@ -83,6 +88,7 @@ def usage_from(data: dict[str, Any]) -> dict[str, int]:
 def run_claude(prompt: str, *, system: str, schema: dict[str, Any], model: str, tools: str,
                what: str, cwd: Path | None = None, max_turns: int = DEFAULT_MAX_TURNS,
                timeout: int = DEFAULT_TIMEOUT_SECONDS, permission_mode: str | None = None,
+               allowed_tools: str = "",
                runner: Runner = subprocess.run) -> tuple[dict[str, Any], dict[str, int]]:
     """Run one plan-billed Claude Code session. Returns (structured output, usage)."""
     with tempfile.TemporaryDirectory(prefix="sati-") as tmp:
@@ -93,6 +99,8 @@ def run_claude(prompt: str, *, system: str, schema: dict[str, Any], model: str, 
                "--tools", tools, "--max-turns", str(max_turns), *LEAN_FLAGS]
         if permission_mode:
             cmd += ["--permission-mode", permission_mode]
+        if allowed_tools:
+            cmd += ["--allowedTools", allowed_tools]
         try:
             proc = runner(cmd, input=prompt, capture_output=True, text=True, encoding="utf-8",
                           env=plan_environment(), cwd=str(cwd) if cwd else None, timeout=timeout)
@@ -136,12 +144,14 @@ class ClaudeCodeExecutor:
 
     def __init__(self, project_root: Path | None = None, *, allow_edits: bool = False,
                  timeout: int = DEFAULT_TIMEOUT_SECONDS, max_turns: int | None = None,
-                 runner: Runner = subprocess.run):
-        """``max_turns`` fixes the turn limit; by default it follows task complexity."""
+                 web_agents: frozenset[str] = WEB_AGENTS, runner: Runner = subprocess.run):
+        """``max_turns`` fixes the turn limit; by default it follows task complexity.
+        ``web_agents`` get web search and fetch (a comparison adds its generic twin)."""
         self._root = project_root
         self._allow_edits = allow_edits
         self._timeout = timeout
         self._max_turns = max_turns
+        self._web_agents = frozenset(web_agents)
         self._runner = runner
 
     @property
@@ -175,16 +185,19 @@ class ClaudeCodeExecutor:
     def _turns_for(self, task: AgentTask) -> int:
         if self._max_turns is not None:
             return self._max_turns
-        return MAX_TURNS_BY_COMPLEXITY.get(task.complexity, DEFAULT_MAX_TURNS)
+        turns = MAX_TURNS_BY_COMPLEXITY.get(task.complexity, DEFAULT_MAX_TURNS)
+        return max(turns, WEB_MAX_TURNS) if task.spec.agent_id in self._web_agents else turns
 
     def _run(self, task: AgentTask, cwd: Path | None, tools: str,
              permission_mode: str | None) -> ExecutionResult:
         spec = task.spec
+        web = spec.agent_id in self._web_agents
         data, usage = run_claude(
             agent_user_prompt(task), system=agent_system_prompt(spec), schema=EXECUTOR_SCHEMA,
-            model=task.model, tools=tools, what=spec.agent_id, cwd=cwd,
-            max_turns=self._turns_for(task), timeout=self._timeout,
-            permission_mode=permission_mode, runner=self._runner)
+            model=task.model, tools=f"{tools},{WEB_TOOLS}" if web else tools,
+            what=spec.agent_id, cwd=cwd, max_turns=self._turns_for(task),
+            timeout=self._timeout, permission_mode=permission_mode,
+            allowed_tools=WEB_TOOLS if web else "", runner=self._runner)
         try:
             return parse_result(data, usage)
         except (KeyError, TypeError, ValueError) as exc:

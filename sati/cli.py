@@ -90,6 +90,11 @@ def _add_run_options(cmd: argparse.ArgumentParser) -> None:
     cmd.add_argument("--max-model-calls", type=int)
     cmd.add_argument("--project-root", type=Path,
                      help="project to work on (default: current directory for claude-code)")
+    cmd.add_argument("--source", action="append", default=[], metavar="PATH",
+                     help="original file or folder no agent may change, e.g. the "
+                          "dissertation (repeatable; relative to the project root)")
+    cmd.add_argument("--target-journal", metavar="NAME",
+                     help="record the journal the manuscript is written for")
     cmd.add_argument("--test-command",
                      help='test command the Master runs after build/verify stages, '
                           'e.g. "python -m pytest -q"')
@@ -133,6 +138,8 @@ def _parser() -> argparse.ArgumentParser:
                          help="compare N agents from every domain instead")
     compare.add_argument("--concurrency", type=int, default=2)
     compare.add_argument("--agent-timeout", type=int, default=DEFAULT_TIMEOUT_SECONDS)
+    compare.add_argument("--academic", action="store_true",
+                         help="compare the academic agents on the dissertation excerpt")
     compare.add_argument("--status", action="store_true", help="show results only")
     install = sub.add_parser("install-command",
                              help="install the global /sati command for Claude Code")
@@ -182,6 +189,31 @@ def _approver(args: argparse.Namespace):
     return RecordingApprover(approved, fallback=fallback)
 
 
+def _source_paths(paths: list[str], project_root: Path | None) -> tuple[str, ...]:
+    """``--source`` values as project-relative POSIX paths; outside paths are refused."""
+    root = (project_root or Path.cwd()).resolve()
+    result = []
+    for raw in paths:
+        path = (root / raw).resolve()
+        if not path.exists():
+            raise ValueError(f"--source {raw}: no such file or folder")
+        try:
+            result.append(path.relative_to(root).as_posix())
+        except ValueError:
+            raise ValueError(f"--source {raw}: must be inside the project root") from None
+    return tuple(result)
+
+
+def _record_academic_facts(services: PlatformServices, args: argparse.Namespace) -> None:
+    """Tell every agent which files are the originals and which journal is the target."""
+    if services.sources:
+        services.context.remember_fact("original sources (read-only, never edit)",
+                                       ", ".join(services.sources))
+    journal = getattr(args, "target_journal", None)
+    if journal:
+        services.context.remember_fact("target journal", journal.strip())
+
+
 def _build(args: argparse.Namespace, registry: AgentRegistry) -> MasterOrchestrator:
     heuristic, master_chose = _analyzer(args, registry)
     analyzer, executor, counter = heuristic, DryRunExecutor(), None
@@ -225,7 +257,9 @@ def _build(args: argparse.Namespace, registry: AgentRegistry) -> MasterOrchestra
         state_dir=state_dir, use_cache=not args.no_cache, counter=counter,
         backoff_base=0.0 if executor_name == "dry-run" else None,
         project=(project_root or Path.cwd()).resolve().name,
-        test_command=getattr(args, "test_command", None))
+        test_command=getattr(args, "test_command", None),
+        sources=_source_paths(getattr(args, "source", []), project_root))
+    _record_academic_facts(services, args)
     if services.test_command is None and getattr(args, "allow_edits", False):
         # A command that passed in an earlier run (recorded as a project fact).
         remembered = services.context.facts.get(TEST_COMMAND_FACT)
@@ -334,14 +368,17 @@ def _compare_command(args: argparse.Namespace, registry: AgentRegistry) -> int:
     from sati.judge import ClaudeCodeJudge
 
     if not args.status:
+        default = (compare.ACADEMIC_COMPARE_AGENTS if args.academic
+                   else compare.COMPARE_AGENTS)
         agents = tuple(args.agents or (compare.benchmark_agents(registry, args.per_domain)
-                                       if args.per_domain > 0 else compare.COMPARE_AGENTS))
+                                       if args.per_domain > 0 else default))
         unknown = [a for a in agents if a not in registry]
         if unknown:
             sys.stderr.write(f"error: unknown agent id(s): {', '.join(unknown)}\n")
             return 2
         sandbox = args.out.resolve()
-        executor = ClaudeCodeExecutor(sandbox, timeout=args.agent_timeout, max_turns=6)
+        executor = ClaudeCodeExecutor(sandbox, timeout=args.agent_timeout, max_turns=6,
+                                      web_agents=compare.COMPARE_WEB_AGENTS)
         compare.run_compare(registry, executor, ClaudeCodeJudge(), sandbox, agents, args.concurrency,
                     log=lambda line: (sys.stdout.write(line + "\n"), sys.stdout.flush()))
     sys.stdout.write(compare.render_compare(compare.load_compare(args.out)))

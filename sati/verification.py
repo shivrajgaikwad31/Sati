@@ -5,24 +5,24 @@ claim and cite, acceptance criteria, structured findings, the Master's own test
 runs, and the fix-and-re-check rounds they trigger. ``MasterOrchestrator``
 inherits these methods unchanged. They rely on the orchestrator's ``registry``,
 ``services`` and ``_max_remediation``, and on its helpers ``_escalate``, ``_set``,
-``_edits_possible`` and ``_criteria_for``.
+``_edits_possible`` and ``_criteria_for``. Which agent verifies the criteria and which
+repairs failures depends on the plan (``_verifier``, ``_resolver``: sati.academic_run).
 """
 
 from __future__ import annotations
 
 from sati import workspace
+from sati.academic_run import REMEDIATION_AGENT  # noqa: F401 (re-export)
 from sati.evidence import ProjectEvidence, claims_change, claims_tests, unbacked_change_claims
 from sati.findings import blocking_in_scope, findings_event, fix_note
 from sati.lifecycle import TERMINAL_STATES
 from sati.models import (AgentRun, AgentState, CriterionResult, EDIT_PHASES, ExecutionResult,
                          Phase, Selection, Stage)
-from sati.policy import CRITERIA_VERIFIER
 from sati.session import RunSession, held_for_approval
 from sati.testing import TestRun, run_tests
 
 S = AgentState
 
-REMEDIATION_AGENT = "build-error-resolver"  # existing agent that fixes failing builds/tests
 MAX_CRITERIA = 8
 CRITERION_CHARS = 300
 
@@ -61,14 +61,15 @@ class VerificationMixin:
 
     def _verify_criteria(self, session: RunSession, outcome: ExecutionResult,
                          asked: tuple[str, ...]) -> None:
+        verifier = self._verifier(session)
         results = outcome.criteria_results
         if not results:
             if session.criteria:  # agent-written criteria deserve an explicit verdict
-                self._escalate(session, CRITERIA_VERIFIER,
+                self._escalate(session, verifier,
                                "did not report on the acceptance criteria")
             return
         if len(results) < len(asked):  # a skipped criterion must not pass silently
-            self._escalate(session, CRITERIA_VERIFIER,
+            self._escalate(session, verifier,
                            f"did not report on {len(asked) - len(results)} of "
                            f"{len(asked)} acceptance criteria")
         unmet = [r.criterion for r in results if not r.met]
@@ -90,10 +91,11 @@ class VerificationMixin:
         if root is None:
             return []  # nothing to check the evidence against
         project = ProjectEvidence(root)
+        verifier = self._verifier(session)
         unverified = []
         for result in (r for r in results if r.met):
             if not project.cites_anything(result.evidence):
-                self._escalate(session, CRITERIA_VERIFIER,
+                self._escalate(session, verifier,
                                f"no file or test cited as evidence for: {result.criterion}")
                 continue
             missing = project.missing(result.evidence)
@@ -101,7 +103,7 @@ class VerificationMixin:
                 unverified.append(f"{result.criterion} (unverified: evidence cites missing "
                                   + ", ".join(missing) + ")")
         if unverified:
-            self._escalate(session, CRITERIA_VERIFIER, "evidence cites files or tests that "
+            self._escalate(session, verifier, "evidence cites files or tests that "
                            "do not exist: " + "; ".join(unverified),
                            ("unverified-evidence", Phase.VERIFY))
         return unverified
@@ -129,13 +131,13 @@ class VerificationMixin:
         if not self._start_resolver(session, "unmet acceptance criteria", (
                 "Master Orchestrator acceptance check",
                 "Acceptance criteria not met:\n" + "\n".join(f"- {c}" for c in unmet)
-                + "\nChange the code so each criterion holds; keep the existing tests "
+                + "\nChange the work so each criterion holds; keep the existing tests "
                   "passing.")):
             return
-        self._set(session, AgentRun(CRITERIA_VERIFIER), S.SELECTED,
+        verifier = self._verifier(session)
+        self._set(session, AgentRun(verifier), S.SELECTED,
                   "re-checks the acceptance criteria after the fix")
-        session.pending.insert(1, Stage(self.registry.get(CRITERIA_VERIFIER).phase,
-                                        (CRITERIA_VERIFIER,)))
+        session.pending.insert(1, Stage(self.registry.get(verifier).phase, (verifier,)))
 
     def _act_on_findings(self, session: RunSession, agent_id: str,
                          outcome: ExecutionResult) -> None:
@@ -155,7 +157,7 @@ class VerificationMixin:
                            ("unresolved-findings", Phase.BUILD))
             return
         note = fix_note(self.registry.get(agent_id).name, blocking)
-        resolver = session.runs.get(REMEDIATION_AGENT)
+        resolver = session.runs.get(self._resolver(session))
         if resolver is not None and resolver.state == S.SELECTED:
             session.notes.append(note)  # a fix round is already scheduled: add to it
         elif not self._start_resolver(session, "blocking findings", note):
@@ -166,8 +168,9 @@ class VerificationMixin:
         """Run ``agent_id`` again right after the scheduled remediation round."""
         if any(agent_id in stage.agent_ids for stage in session.pending):
             return
+        resolver = self._resolver(session)
         after = next((i + 1 for i, stage in enumerate(session.pending)
-                      if REMEDIATION_AGENT in stage.agent_ids), 0)
+                      if resolver in stage.agent_ids), 0)
         self._set(session, AgentRun(agent_id), S.SELECTED, why)
         session.pending.insert(after, Stage(self.registry.get(agent_id).phase, (agent_id,)))
 
@@ -177,6 +180,8 @@ class VerificationMixin:
         svc = self.services
         if not svc.test_command or svc.project_root is None or not session.files_changed:
             return
+        if self._academic(session):
+            return  # a manuscript has no test suite; the provenance check covers it
         if any(s.phase in (Phase.BUILD, Phase.VERIFY) for s in session.pending):
             return  # wait until all build and verification work is done
         if not session.awaiting_retest and session.tested_changes == len(session.files_changed):
@@ -217,31 +222,32 @@ class VerificationMixin:
         if not self._start_resolver(session, "failing tests",
                                     ("Master Orchestrator test run", detail)):
             return
-        verifier = session.runs.get(CRITERIA_VERIFIER)
+        verifier_id = self._verifier(session)
+        verifier = session.runs.get(verifier_id)
         if (verifier is not None and verifier.state == S.COMPLETED
-                and self._criteria_for(session, CRITERIA_VERIFIER)):
+                and self._criteria_for(session, verifier_id)):
             # The fix changes code the criteria and the quality gate were checked
             # against: check them again, even when no analyst wrote criteria.
-            self._set(session, AgentRun(CRITERIA_VERIFIER), S.SELECTED,
+            self._set(session, AgentRun(verifier_id), S.SELECTED,
                       "re-checks the acceptance criteria after the test fix")
-            session.pending.insert(1, Stage(self.registry.get(CRITERIA_VERIFIER).phase,
-                                            (CRITERIA_VERIFIER,)))
+            session.pending.insert(1, Stage(self.registry.get(verifier_id).phase,
+                                            (verifier_id,)))
 
     def _start_resolver(self, session: RunSession, why: str, note: tuple[str, str]) -> bool:
         """Schedule one remediation round with ``note`` as guidance. False if not possible."""
-        previous = session.runs.get(REMEDIATION_AGENT)
+        resolver = self._resolver(session)
+        previous = session.runs.get(resolver)
         if previous is not None and previous.state not in TERMINAL_STATES:
             self._escalate(session, "master-orchestrator",
-                           f"{why} while {REMEDIATION_AGENT} is still scheduled")
+                           f"{why} while {resolver} is still scheduled")
             return False
         session.remediation_rounds += 1
         session.awaiting_retest = True
         session.notes.append(note)
         # A planned or earlier run of the resolver gets a fresh run for this round.
-        self._set(session, AgentRun(REMEDIATION_AGENT), S.SELECTED,
+        self._set(session, AgentRun(resolver), S.SELECTED,
                   f"activated by the Master to fix {why}")
         if previous is None:
-            session.added.append(Selection(REMEDIATION_AGENT, why))
-        session.pending.insert(0, Stage(self.registry.get(REMEDIATION_AGENT).phase,
-                                        (REMEDIATION_AGENT,)))
+            session.added.append(Selection(resolver, why))
+        session.pending.insert(0, Stage(self.registry.get(resolver).phase, (resolver,)))
         return True

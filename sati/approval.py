@@ -19,8 +19,9 @@ A = SensitiveAction
 IRREVERSIBLE_ACTIONS = frozenset({A.PRODUCTION_DEPLOYMENT, A.DESTRUCTIVE_DB_OPERATION,
                                   A.FINANCIAL_TRANSACTION, A.EXTERNAL_COMMUNICATION})
 # Also asked in AUTO mode: the Master runs the test command unsandboxed, so a changed
-# conftest.py, package.json script or CI file is code the Master would execute.
-ALWAYS_ASK = IRREVERSIBLE_ACTIONS | {A.EXECUTION_CONFIG_CHANGE}
+# conftest.py, package.json script or CI file is code the Master would execute. A
+# changed research finding is the author's call alone (academic publication audit).
+ALWAYS_ASK = IRREVERSIBLE_ACTIONS | {A.EXECUTION_CONFIG_CHANGE, A.RESEARCH_CONTENT_CHANGE}
 
 
 class Risk(str, Enum):

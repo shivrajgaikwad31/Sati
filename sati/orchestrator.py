@@ -24,6 +24,7 @@ from functools import partial
 from typing import Callable
 
 from sati import workspace
+from sati.academic_run import AcademicMixin
 from sati.allocation import PlanEstimate, Prepared, ResourceAllocator
 from sati.analyzer import (AnalysisError, HeuristicAnalyzer, TaskAnalyzer, overlap_group,
                            tokenize)
@@ -58,9 +59,8 @@ from sati.routing import RoutingError
 from sati.services import PlatformServices
 from sati.session import (DEADLINE_STOP, RunSession, decode_session, encode_session,
                           held_for_approval, needs_rerun)
-from sati.standards import QUALITY_GATE_CRITERIA, test_ownership, writes_tests
-from sati.verification import (CRITERIA_VERIFIER, CRITERION_CHARS, REMEDIATION_AGENT,
-                               VerificationMixin)
+from sati.standards import test_ownership, writes_tests
+from sati.verification import CRITERION_CHARS, REMEDIATION_AGENT, VerificationMixin
 
 logger = logging.getLogger(__name__)
 S = AgentState
@@ -77,7 +77,7 @@ GENERALIST_FALLBACK = {"frontend": "frontend-developer", "backend": "backend-dev
 # tense only: a summary that repeats the request ("Add a unit test") claims nothing.
 
 
-class MasterOrchestrator(VerificationMixin):
+class MasterOrchestrator(AcademicMixin, VerificationMixin):
     def __init__(
         self,
         registry: AgentRegistry,
@@ -162,6 +162,9 @@ class MasterOrchestrator(VerificationMixin):
         if plan.analysis.intent in READ_ONLY_INTENTS:
             # Round-3: a question or diagnosis must not change the project.
             session.read_only = set(plan.agent_ids)
+        else:  # in an academic plan only the manuscript editor writes
+            session.read_only = self._academic_read_only(plan)
+        self._record_sources(session)
         self.services.context.begin_run()  # agents see decisions recorded up to now
         for agent_id in plan.agent_ids:
             self._set(session, AgentRun(agent_id), S.SELECTED, "selected by Master Agent")
@@ -178,16 +181,18 @@ class MasterOrchestrator(VerificationMixin):
         if journal is None:
             raise ValueError("resuming needs a state directory (--state-dir)")
         session = decode_session(journal.load_checkpoint(run_id), self.registry)
+        self._record_sources(session)  # a resume keeps the run's protected originals
         session.tokens = tokenize(session.request)
         session.paused = ""
         session.undelivered = False  # judged again when the resumed run finishes
         reset = [agent_id for agent_id, run in session.runs.items()
                  if needs_rerun(run, approved)]
-        verifier = session.runs.get(CRITERIA_VERIFIER)
+        verifier_id = self._verifier(session)
+        verifier = session.runs.get(verifier_id)
         if (verifier is not None and verifier.state == S.COMPLETED and any(
                 self.registry.get(a).phase in EDIT_PHASES for a in reset)):
             # Work that was held back now runs, so the criteria are checked again.
-            reset.append(CRITERIA_VERIFIER)
+            reset.append(verifier_id)
             session.unmet_criteria = []
         for agent_id in reset:
             # A fresh run gets fresh retry bookkeeping (review: a stale last error made
@@ -391,12 +396,13 @@ class MasterOrchestrator(VerificationMixin):
         Once code has been written the quality gate is checked too, so poor code
         goes through the same fix-and-re-check round as an unmet requirement.
         """
-        if agent_id != CRITERIA_VERIFIER or session.plan.analysis.intent != Intent.CHANGE:
+        if (agent_id != self._verifier(session)
+                or session.plan.analysis.intent != Intent.CHANGE):
             return ()
         criteria = tuple(session.criteria) or (
             f"The change fulfils the request: {session.request}"[:CRITERION_CHARS],)
         if any(spec.phase == Phase.BUILD for spec, _ in session.completed):
-            criteria += QUALITY_GATE_CRITERIA
+            criteria += self._gate_criteria(session)
         return criteria
 
     @staticmethod
@@ -530,6 +536,7 @@ class MasterOrchestrator(VerificationMixin):
             self._set(session, run, S.STOPPED, why, error=why)
             self._checkpoint(session)
             return
+        outcome = self._guard_sources(session, agent_id, outcome)
         if outcome.changes and not self._apply_changes(session, agent_id, outcome):
             self._checkpoint(session)
             return
@@ -541,9 +548,10 @@ class MasterOrchestrator(VerificationMixin):
         self._check_claims(session, agent_id, outcome)
         if spec.phase == Phase.DISCOVERY:
             self._collect_criteria(session, outcome)
-        if agent_id == CRITERIA_VERIFIER and prepared.task.criteria:
+        if agent_id == self._verifier(session) and prepared.task.criteria:
             self._verify_criteria(session, outcome, prepared.task.criteria)
         self._act_on_findings(session, agent_id, outcome)
+        self._check_provenance(session, agent_id, outcome)
         self._checkpoint(session)
 
     # ------------------------------------------------- applying agent edits
@@ -628,7 +636,8 @@ class MasterOrchestrator(VerificationMixin):
                         continue
                     new_ids.append(match)
                     session.added.append(Selection(match, f"requested by {agent_id}: {need}"))
-        read_only = not self._plans_code_changes(session)
+        # An added agent never edits in an academic plan: the editor is its only writer.
+        read_only = not self._plans_code_changes(session) or self._academic(session)
         held = held_for_approval(session)
         for agent_id in new_ids:
             note = "activated during reassessment"

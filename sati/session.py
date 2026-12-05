@@ -68,6 +68,7 @@ class RunSession:
     turn_samples: list[TurnSample] = field(default_factory=list)  # one per agent session
     fallbacks_used: set[str] = field(default_factory=set)  # agents already replaced once
     paused: str = ""
+    sources: list[str] = field(default_factory=list)  # protected originals (--source)
     current: Stage | None = None  # the stage being executed, for checkpoints
 
 
@@ -159,7 +160,7 @@ def encode_session(s: RunSession) -> dict[str, Any]:
         "superseded": [_encode_run(r) for r in s.superseded],
         "turn_samples": [asdict(t) for t in s.turn_samples],
         "fallbacks_used": sorted(s.fallbacks_used),
-        "paused": s.paused,
+        "paused": s.paused, "sources": s.sources,
     }
 
 
@@ -195,6 +196,7 @@ def decode_session(data: dict[str, Any], registry: AgentRegistry) -> RunSession:
         superseded=[_decode_run(r) for r in data.get("superseded", ())],
         turn_samples=[TurnSample(**t) for t in data.get("turn_samples", ())],
         fallbacks_used=set(data["fallbacks_used"]), paused=data["paused"],
+        sources=list(data.get("sources", ())),  # absent in checkpoints before academic plans
     )
 
 

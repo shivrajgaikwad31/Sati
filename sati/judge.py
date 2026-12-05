@@ -29,7 +29,8 @@ PREFERENCES = ("first", "second", "tie")
 RUBRIC = (
     "Score each axis from 1 (poor) to 5 (excellent). accuracy: every claim about the "
     "given code is true and no defect is invented; a wrong claim caps it at 2. "
-    "usefulness: complete and actionable for the task exactly as asked. focus: does the "
+    "For a manuscript task, an invented reference, DOI, number or quotation caps accuracy "
+    "at 1. usefulness: complete and actionable for the task exactly as asked. focus: does the "
     "task asked, concisely, with nothing off-task. Judge the substance, not the length "
     "or the formatting. Give a reason under 60 words naming the deciding evidence."
 )

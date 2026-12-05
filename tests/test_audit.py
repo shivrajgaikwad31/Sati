@@ -75,7 +75,7 @@ def test_audit_is_resumable_and_stops_at_limits(registry, tmp_path):
     second = load_results(tmp_path)
     assert len(second) == 8 and not any(r["status"] == "BLOCKED" for r in second.values())
     counts = status_counts(registry, second)
-    assert sum(counts.values()) == 202 and counts["NOT TESTED"] == 194
+    assert sum(counts.values()) == 206 and counts["NOT TESTED"] == 198
     assert (tmp_path / "notes_service.py").exists()
 
 

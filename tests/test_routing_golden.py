@@ -104,6 +104,10 @@ CORPUS = [
     ("Make the signup form accessible to screen reader users", C,
      {"accessibility-specialist"}, set()),
     ("Set up Prometheus metrics for the API", C, {"monitoring-agent"}, set()),
+    # Full scenarios with exact plans: tests/test_academic.py.
+    ("Convert my MSc dissertation into a journal paper", C,
+     {"academic-researcher", "manuscript-editor", "manuscript-reviewer"},
+     BUILD_COMPANIONS | {"feature-implementer"}),
 ]
 
 

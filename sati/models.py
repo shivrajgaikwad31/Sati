@@ -66,6 +66,8 @@ class SensitiveAction(str, Enum):
     FINANCIAL_TRANSACTION = "financial_transaction"
     PRODUCTION_DEPLOYMENT = "production_deployment"
     SECURITY_DECISION = "security_decision"
+    # A change to a research finding, method, number or conclusion (academic plans).
+    RESEARCH_CONTENT_CHANGE = "research_content_change"
     # Raised by the Master Agent itself, never reported by a specialist.
     BUDGET_OVERRUN = "budget_overrun"
     # A change to a file the Master later executes (tests, build, CI config).

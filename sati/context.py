@@ -33,14 +33,16 @@ RELEVANT_PHASES: dict[Phase, frozenset[Phase]] = {
     P.RELEASE: frozenset({P.BUILD, P.VERIFY, P.RELEASE}),
 }
 FILE_CONTEXT_PHASES = frozenset({P.BUILD, P.VERIFY})
-DECISION_DOMAINS = frozenset({"architecture"})
+# Academic assessments (contribution, journal checklist) carry over to the next run.
+DECISION_DOMAINS = frozenset({"architecture", "academic"})
 DEFAULT_MAX_ITEMS = 8
 DEFAULT_MAX_DECISIONS = 10
 
 SKIP_DIRS = frozenset({".git", "node_modules", ".venv", "venv", "__pycache__", ".sati",
                        "dist", "build", ".mypy_cache", ".pytest_cache", ".idea", ".vscode"})
 TEXT_SUFFIXES = frozenset(".py .ts .tsx .js .jsx .json .md .toml .yaml .yml .cfg .ini .sql "
-                          ".html .css .go .rs .java .kt .rb .php .cs .vue .svelte".split())
+                          ".html .css .go .rs .java .kt .rb .php .cs .vue .svelte "
+                          ".tex .bib .txt .rst".split())
 MAX_FILE_BYTES = 200_000
 MAX_SCANNED_FILES = 5_000
 SNIPPET_CHARS = 1_500

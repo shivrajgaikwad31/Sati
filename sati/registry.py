@@ -12,7 +12,7 @@ from typing import Iterable, Mapping
 from sati.catalog import build_specs
 from sati.models import AgentSpec
 
-EXPECTED_AGENT_COUNT = 202  # 156 original agents + 46 added inventory roles
+EXPECTED_AGENT_COUNT = 206  # 156 original agents + 46 inventory roles + 4 academic roles
 
 
 class RegistryError(ValueError):

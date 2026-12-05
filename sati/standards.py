@@ -43,6 +43,8 @@ NON_CODE_ROLES: frozenset[str] = frozenset({
     "documentation-agent", "api-docs-writer", "technical-writer", "changelog-writer",
     "onboarding-guide-writer", "knowledge-base-curator", "support-runbook-writer",
     "user-manual-writer",
+    # academic writing and review (their own gate is sati.academic.ACADEMIC_GATE_CRITERIA)
+    "manuscript-editor", "citation-verifier", "manuscript-reviewer",
 })
 
 TEST_DOMAIN = "quality"

@@ -15,6 +15,7 @@ import re
 from collections import defaultdict
 from typing import Protocol
 
+from sati.academic import academic_selection, is_academic_plan, is_academic_request
 from sati.approval import AGENT_SENSITIVITY
 from sati.intent import Intent, classify_intent, has_no_change_phrase, is_diagnostic
 from sati.models import Complexity, Phase, Selection, TaskAnalysis
@@ -29,6 +30,7 @@ SYNONYMS: dict[str, str] = {
     "containerise": "docker", "containerize": "docker", "deploying": "deploy",
     "migrations": "migration", "endpoints": "api", "apis": "api",
     "vulnerabilities": "vulnerability", "documentation": "docs", "cves": "cve",
+    "statistical": "statistics", "proof-read": "proofread", "copyediting": "copy-edit",
 }
 
 # Routing bugs found by the golden corpus (agent review, item 8): a generic word
@@ -56,6 +58,10 @@ NEEDS_SUPPORT: dict[str, tuple[frozenset[str], frozenset[str]]] = {
         ("ui-ux-designer", "design",
          "page form layout interface user users wireframe mockup visual theme button "
          "navigation"),
+        # "Update references to the old API" is code work, not a bibliography.
+        ("citation-verifier", "citation citations references",
+         "paper papers manuscript dissertation thesis article bibliography doi journal "
+         "literature"),
     )
 }
 
@@ -299,6 +305,9 @@ def apply_selection_policy(
     for sel in selections:
         if sel.agent_id in registry:
             chosen.setdefault(sel.agent_id, sel.reason)
+    tokens = tokenize(request)
+    if is_academic_request(registry, chosen, tokens):
+        return academic_selection(registry, chosen, intent, tokens)
 
     def add(agent_id: str, reason: str) -> None:
         chosen.setdefault(agent_id, reason)
@@ -391,6 +400,8 @@ class HeuristicAnalyzer:
             self._registry, self._raw(request, tokens), new_app=new_app, intent=intent,
             request=request)
         notes = ("treated as a new application",) if new_app else ()
+        if is_academic_plan(self._registry, (s.agent_id for s in selections)):
+            notes += ("academic plan: writing and peer review, no code companions",)
         if intent != Intent.CHANGE:
             notes += (f"intent: {intent.value}; agents run read-only",)
         return TaskAnalysis(

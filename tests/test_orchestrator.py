@@ -49,7 +49,7 @@ def assert_legal_histories(report):
 def test_full_run_completes_only_selected_agents(registry):
     report = make(registry).run(AUTH_REQUEST)
     assert report.succeeded
-    assert len(report.runs) == 9 and report.plan.not_required_count == 193
+    assert len(report.runs) == 9 and report.plan.not_required_count == 197
     assert_legal_histories(report)
 
 
@@ -267,9 +267,9 @@ def test_claude_executor_rejects_truncated_output(registry):
 # ---------------------------------------------------------------------- CLI
 def test_cli_plan_and_run(capsys):
     assert main(["agents"]) == 0
-    assert "202 agents registered" in capsys.readouterr().out
+    assert "206 agents registered" in capsys.readouterr().out
     assert main(["plan", AUTH_REQUEST]) == 0
-    assert "193 stay INACTIVE" in capsys.readouterr().out
+    assert "197 stay INACTIVE" in capsys.readouterr().out
     assert main(["run", AUTH_REQUEST, "--non-interactive"]) == 0
     assert "SUCCESS" in capsys.readouterr().out
     assert main(["run", "Deploy to production", "--non-interactive"]) == 1

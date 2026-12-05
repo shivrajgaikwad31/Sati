@@ -32,6 +32,9 @@ class PlatformServices:
     test_command: str | None = None  # run by the Master after build/verify stages
     journal: RunJournal | None = None  # checkpoints and reports (needs a state dir)
     lessons: LessonStore = field(default_factory=LessonStore)  # remediation advice
+    # Originals no agent may change (project-relative POSIX paths, files or folders),
+    # e.g. the dissertation a manuscript is written from.
+    sources: tuple[str, ...] = ()
 
     @classmethod
     def create(
@@ -45,6 +48,7 @@ class PlatformServices:
         backoff_base: float | None = None,
         project: str = "default",
         test_command: str | None = None,
+        sources: tuple[str, ...] = (),
     ) -> "PlatformServices":
         """Default wiring. ``state_dir`` persists cache and decision records."""
         resources = resources or ResourceManager()
@@ -64,4 +68,5 @@ class PlatformServices:
                    counter or HeuristicTokenCounter(), cache,
                    project_root=project_root, test_command=test_command,
                    journal=RunJournal(state_dir) if state_dir else None,
-                   lessons=LessonStore(state_dir / LESSONS_FILE if state_dir else None))
+                   lessons=LessonStore(state_dir / LESSONS_FILE if state_dir else None),
+                   sources=tuple(sources))
