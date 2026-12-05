@@ -28,7 +28,35 @@ SYNONYMS: dict[str, str] = {
     "optimize": "optimise", "optimization": "optimise", "localization": "localisation",
     "containerise": "docker", "containerize": "docker", "deploying": "deploy",
     "migrations": "migration", "endpoints": "api", "apis": "api",
-    "vulnerabilities": "vulnerability", "documentation": "docs",
+    "vulnerabilities": "vulnerability", "documentation": "docs", "cves": "cve",
+}
+
+# Routing bugs found by the golden corpus (agent review, item 8): a generic word
+# that is also one agent's trigger picked that agent for unrelated work ("audit
+# the module", "data model", "stack traces", "GitHub Actions workflow"). For these
+# agents the listed triggers count only alongside another of the agent's own
+# triggers or one of the listed context words.
+NEEDS_SUPPORT: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    agent_id: (frozenset(weak.split()), frozenset(context.split()))
+    for agent_id, weak, context in (
+        ("dependency-auditor", "audit",
+         "dependency package packages vulnerability vulnerable lockfile npm pip licence "
+         "license"),
+        ("ml-engineer", "model",
+         "predict prediction classifier inference neural embedding embeddings dataset "
+         "fine-tune"),
+        ("authentication-authorisation-agent", "signup",
+         "password register registration account accounts session credentials verify "
+         "verification"),
+        ("analytics-engineer", "metrics", "funnel tracking events warehouse bi report reports"),
+        ("business-analyst", "workflow", "stakeholder stakeholders approval approvals"),
+        ("tech-stack-advisor", "stack",
+         "technology technologies library libraries language database recommend compare"),
+        ("solution-architect", "end-to-end", "architecture system systems platform"),
+        ("ui-ux-designer", "design",
+         "page form layout interface user users wireframe mockup visual theme button "
+         "navigation"),
+    )
 }
 
 KNOWN_TECHNOLOGIES = frozenset(
@@ -106,6 +134,19 @@ def _wants_code_change(lowered: str, tokens: set[str]) -> bool:
     return bool(tokens & CODE_CHANGE_WORDS)
 
 
+# "Write end-to-end tests ..." and "Write user stories ..." pulled in a feature
+# implementer because no build agent matched. A request that starts with one of
+# these verbs and asks for no implementation is delivered by the matched agents.
+ARTEFACT_VERBS = frozenset("write draft document prepare produce outline".split())
+IMPLEMENT_WORDS = frozenset("add implement fix refactor change modify update build develop"
+                            .split())
+
+
+def artefact_only(request: str) -> bool:
+    words = re.findall(r"[a-z]+", request.lower())
+    return bool(words) and words[0] in ARTEFACT_VERBS and not set(words) & IMPLEMENT_WORDS
+
+
 def docs_only(request: str) -> bool:
     """The request names documentation files and no code files."""
     lowered = request.lower()
@@ -159,12 +200,21 @@ def _stems(words: set[str] | frozenset[str]) -> set[str]:
     return {w if "-" in w else _stem(w) for w in words} - GENERIC_ROLE_WORDS
 
 
+def _supported_matches(agent_id: str, matched: frozenset[str],
+                       tokens: frozenset[str]) -> frozenset[str]:
+    weak, context = NEEDS_SUPPORT.get(agent_id, (frozenset(), frozenset()))
+    if matched & weak and not (matched - weak or tokens & context):
+        return matched - weak
+    return matched
+
+
 def score_agents(registry: AgentRegistry, tokens: frozenset[str]) -> dict[str, int]:
-    return {
-        spec.agent_id: len(spec.triggers & tokens)
-        for spec in registry.all()
-        if spec.triggers & tokens
-    }
+    scores = {}
+    for spec in registry.all():
+        matched = _supported_matches(spec.agent_id, spec.triggers & tokens, tokens)
+        if matched:
+            scores[spec.agent_id] = len(matched)
+    return scores
 
 
 def overlap_group(registry: AgentRegistry, agent_id: str) -> str | None:
@@ -225,6 +275,8 @@ def _fallbacks(registry: AgentRegistry, chosen: dict[str, str], intent: Intent,
         return []
     if docs_only(request):
         return [(DOCS_FALLBACK, "documentation change with no implementer selected")]
+    if chosen and artefact_only(request):
+        return []  # e.g. "Write user stories ...": the matched writers deliver it
     # Round-3 probe: "Update the dependencies" planned an auditor and nobody to change code.
     return [(IMPLEMENTER_FALLBACK, "change request with no implementer selected")]
 

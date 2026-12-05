@@ -30,7 +30,8 @@ CATALOG: dict[str, tuple[Phase, ModelTier, tuple[Entry, ...]]] = {
         ("pricing-strategist", "pricing plans subscription tiers monetisation", None, None),
     )),
     "architecture": (P.DESIGN, T.DEEP, (
-        ("software-architect", "architecture integrate system-design new-app", None, None),
+        ("software-architect", "architecture integrate system-design new-app monorepo "
+         "project-structure", None, None),
         ("solution-architect", "solution enterprise integration end-to-end", None, None),
         ("database-architect", "database schema tables new-app", None, None),
         ("api-designer", "api rest endpoints openapi contract", None, None),
@@ -130,7 +131,8 @@ CATALOG: dict[str, tuple[Phase, ModelTier, tuple[Entry, ...]]] = {
     )),
     "security": (P.VERIFY, T.DEEP, (
         ("authentication-authorisation-agent", "auth authentication login oauth sso google-auth jwt signup rbac permissions", P.BUILD, None),
-        ("api-security-agent", "api-security auth oauth jwt token cors rate-limit", None, None),
+        ("api-security-agent", "api-security auth oauth jwt token cors rate-limit "
+         "stack-traces", None, None),
         ("appsec-reviewer", "security vulnerability owasp xss injection", None, None),
         ("penetration-tester", "pentest penetration exploit", None, None),
         ("threat-modeler", "threat-model stride attack-surface", P.DESIGN, None),
@@ -176,7 +178,7 @@ CATALOG: dict[str, tuple[Phase, ModelTier, tuple[Entry, ...]]] = {
         ("static-analysis-agent", "lint linter static-analysis ruff eslint", None, T.LIGHT),
         ("build-error-resolver", "build-error compile-error broken-build", P.BUILD, None),
         ("dead-code-cleaner", "dead-code unused", P.BUILD, T.LIGHT),
-        ("performance-optimiser", "slow optimise performance speed", P.BUILD, T.DEEP),
+        ("performance-optimiser", "slow optimise performance speed memory", P.BUILD, T.DEEP),
         ("dependency-upgrader", "upgrade bump outdated", P.BUILD, None),
         ("code-standards-enforcer", "standards conventions style-guide", None, T.LIGHT),
         ("type-safety-reviewer", "type-safety mypy strict-types", None, None),

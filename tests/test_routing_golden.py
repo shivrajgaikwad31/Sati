@@ -107,36 +107,48 @@ CORPUS = [
 ]
 
 
-def _known_bug(request, intent, include, exclude, reason):
-    return pytest.param(request, intent, include, exclude, id=request[:40],
-                        marks=pytest.mark.xfail(reason=reason, strict=True))
+# Fixed routing bugs (agent review, item 8 backlog): each was a strict xfail. The
+# reason says what went wrong before the fix.
+FIXED_BUGS = [
+    ("Analyse the audit module and suggest improvements. Do not edit files.", I,
+     set(), {"dependency-auditor"}),  # 'audit' was read as dependency auditing
+    ("Design the data model for a multi-tenant invoicing system", C, {"data-modeler"},
+     {"ml-engineer", "ui-ux-designer"}),  # 'model' read as ML, 'design' as UI
+    ("Write user stories and acceptance criteria for a notes sharing feature", C,
+     {"user-story-writer", "acceptance-criteria-author"},
+     {"feature-implementer"}),  # a writing request pulled in an implementer
+    ("Make the signup form accessible to screen reader users", C,
+     {"accessibility-specialist"},
+     {"authentication-authorisation-agent"}),  # 'signup' was read as an auth task
+    ("Reduce the memory usage of the CSV import job", C, {"performance-optimiser"},
+     set()),  # only a report-only analyst was planned
+    ("Set up Prometheus metrics for the API", C, {"monitoring-agent"},
+     {"analytics-engineer"}),  # 'metrics' was read as product analytics
+    ("How should we structure the monorepo for the web and mobile apps?", Q,
+     {"software-architect"}, set()),  # a structure question got no architect
+    ("Write end-to-end tests for the checkout flow with Playwright", C,
+     {"e2e-testing-agent"}, {"feature-implementer", "solution-architect"}),
+    ("Add a Dockerfile and a GitHub Actions workflow that runs the tests", C,
+     {"docker-agent", "ci-cd-engineer"}, {"business-analyst"}),  # 'workflow'
+    ("Our API leaks stack traces in error responses; fix it", C,
+     {"api-security-agent"}, {"tech-stack-advisor"}),  # no security agent; 'stack'
+]
 
-
-# Known keyword-routing mistakes. Strict: fixing one fails its test until the marker
-# goes, so the backlog cannot go stale. Each checks only the mistake, so the
-# correct part of the same request stays covered by CORPUS.
-KNOWN_BUGS = [
-    _known_bug("Analyse the audit module and suggest improvements. Do not edit files.", I,
-               set(), {"dependency-auditor"},
-               "'audit' (Sati's audit module) is read as dependency auditing"),
-    _known_bug("Design the data model for a multi-tenant invoicing system", C, set(),
-               {"ml-engineer"}, "'model' is read as a machine-learning model"),
-    _known_bug("Write user stories and acceptance criteria for a notes sharing feature", C,
-               set(), {"feature-implementer"}, "a writing request pulls in an implementer"),
-    _known_bug("Make the signup form accessible to screen reader users", C, set(),
-               {"authentication-authorisation-agent"}, "'signup' is read as an auth task"),
-    _known_bug("Reduce the memory usage of the CSV import job", C, {"performance-optimiser"},
-               set(), "a change request gets only a report-only analyst"),
-    _known_bug("Set up Prometheus metrics for the API", C, set(), {"analytics-engineer"},
-               "'metrics' is read as product analytics"),
-    _known_bug("How should we structure the monorepo for the web and mobile apps?", Q,
-               {"software-architect"}, set(), "a structure question gets no architect"),
-    _known_bug("Write end-to-end tests for the checkout flow with Playwright", C, set(),
-               {"feature-implementer"}, "a tests-only request pulls in an implementer"),
-    _known_bug("Add a Dockerfile and a GitHub Actions workflow that runs the tests", C, set(),
-               {"business-analyst"}, "an infrastructure request pulls in a business analyst"),
-    _known_bug("Our API leaks stack traces in error responses; fix it", C,
-               {"api-security-agent"}, set(), "an information leak gets no security agent"),
+# Guards: a trigger that now needs support still works when the request supports it.
+GUARDS = [
+    ("Run a dependency audit for known CVEs", C, {"dependency-auditor"}, set()),
+    ("Train a model to predict customer churn", C, {"ml-engineer"}, set()),
+    ("Add a signup page that stores the password hash", C,
+     {"authentication-authorisation-agent"}, set()),
+    ("Add an analytics dashboard with funnel metrics", C, {"analytics-engineer"}, set()),
+    ("Map the order approval workflow with the business stakeholders", C,
+     {"business-analyst"}, set()),
+    ("Which tech stack should we choose for the new reporting service?", Q,
+     {"tech-stack-advisor"}, set()),
+    ("Design the settings page layout", C, {"ui-ux-designer"}, set()),
+    ("Fix the memory leak in the CSV importer", C, {"performance-optimiser"},
+     {"api-security-agent"}),
+    ("Write a function that parses dates in utils.py", C, {"python-developer"}, set()),
 ]
 
 
@@ -155,8 +167,9 @@ def test_golden_routing(registry, request_text, intent, include, exclude):
     _check_routing(registry, request_text, intent, include, exclude)
 
 
-@pytest.mark.parametrize("request_text,intent,include,exclude", KNOWN_BUGS)
-def test_known_routing_bugs(registry, request_text, intent, include, exclude):
+@pytest.mark.parametrize("request_text,intent,include,exclude", FIXED_BUGS + GUARDS,
+                         ids=[g[0][:40] for g in FIXED_BUGS + GUARDS])
+def test_fixed_routing_bugs_and_their_guards(registry, request_text, intent, include, exclude):
     _check_routing(registry, request_text, intent, include, exclude)
 
 
