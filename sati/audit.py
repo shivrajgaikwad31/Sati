@@ -27,7 +27,8 @@ from typing import Callable
 
 from sati.analyzer import HeuristicAnalyzer
 from sati.approval import ApprovalGate, DenyAllApprover
-from sati.executors import Executor
+from sati.executors import ExecutionError, Executor
+from sati.judge import Judge, format_output
 from sati.models import (
     ActivationPlan,
     AgentSpec,
@@ -284,6 +285,8 @@ class AuditConfig:
     concurrency: int = 4
     retest: frozenset[str] = frozenset()  # re-run these even if already tested
     stale: bool = False  # re-run agents last audited under an older prompt version
+    only: frozenset[str] = frozenset()  # audit only these agents (empty: all)
+    judge: Judge | None = None  # opt-in: a judge model also grades each output
 
 
 def _single_agent_plan(registry: AgentRegistry, spec: AgentSpec) -> ActivationPlan:
@@ -293,7 +296,18 @@ def _single_agent_plan(registry: AgentRegistry, spec: AgentSpec) -> ActivationPl
     return ActivationPlan(analysis, (Stage(spec.phase, (spec.agent_id,)),), len(registry) - 1)
 
 
-def audit_agent(registry: AgentRegistry, spec: AgentSpec, executor: Executor) -> dict:
+def _judged(judge: Judge, request: str, result) -> dict:
+    """The judge's grade of one result; a judge failure is recorded, not raised."""
+    try:
+        score = judge.score(request, format_output(result.summary, result.deliverable,
+                                                   result.findings))
+    except (ExecutionError, KeyError, ValueError) as exc:
+        return {"error": str(exc)[:EVIDENCE_CHARS]}
+    return {**score.as_dict(), "tokens": score.tokens}
+
+
+def audit_agent(registry: AgentRegistry, spec: AgentSpec, executor: Executor,
+                judge: Judge | None = None) -> dict:
     """Activate one agent through the Master Orchestrator and validate its output."""
     services = PlatformServices.create(ResourceManager(max_concurrency=1), use_cache=False,
                                        backoff_base=0.0, project="audit")
@@ -327,6 +341,8 @@ def audit_agent(registry: AgentRegistry, spec: AgentSpec, executor: Executor) ->
         status = "BLOCKED" if _is_limit(error) else "FAILED"
         return {**record, "status": status, "checks": {}, "error": error[:EVIDENCE_CHARS]}
     result = run.result
+    if judge is not None:
+        record["judge"] = _judged(judge, request, result)
     checks = validate(spec, result.summary, result.deliverable)
     found = defects_found(_own_words(spec, f"{result.summary}\n{result.deliverable}"))
     return {
@@ -365,16 +381,17 @@ def _stale(record: dict) -> bool:
 
 def pending(registry: AgentRegistry, results: dict[str, dict],
             retest: frozenset[str] | set[str] = frozenset(),
-            stale: bool = False) -> list[AgentSpec]:
+            stale: bool = False, only: frozenset[str] | set[str] = frozenset()
+            ) -> list[AgentSpec]:
     """Agents with no result yet, last BLOCKED (to resume), or named in ``retest``.
 
     With ``stale``, also agents last audited under an older prompt version. Unlike
     ``retest`` this resumes cleanly: an agent re-audited once is no longer stale.
     """
-    unknown = set(retest) - {s.agent_id for s in registry.all()}
+    unknown = (set(retest) | set(only)) - {s.agent_id for s in registry.all()}
     if unknown:
-        raise ValueError(f"unknown agent id(s) to retest: {', '.join(sorted(unknown))}")
-    return [s for s in registry.all()
+        raise ValueError(f"unknown agent id(s): {', '.join(sorted(unknown))}")
+    return [s for s in registry.all() if not only or s.agent_id in only
             if s.agent_id in retest or s.agent_id not in results
             or results[s.agent_id]["status"] == "BLOCKED"
             or (stale and _stale(results[s.agent_id]))]
@@ -385,12 +402,13 @@ def run_audit(registry: AgentRegistry, executor: Executor, config: AuditConfig,
     config.out_dir.mkdir(parents=True, exist_ok=True)
     (config.out_dir / SAMPLE_FILE).write_text(SAMPLE_CODE, encoding="utf-8")
     results = load_results(config.out_dir)
-    todo = pending(registry, results, config.retest, config.stale)
+    todo = pending(registry, results, config.retest, config.stale, config.only)
     batches = [todo[i:i + config.batch_size] for i in range(0, len(todo), config.batch_size)]
     for number, batch in enumerate(batches[: config.max_batches], start=1):
         log(f"batch {number}: {len(batch)} agents ({batch[0].agent_id} .. {batch[-1].agent_id})")
         with ThreadPoolExecutor(max_workers=config.concurrency) as pool:
-            futures = {s.agent_id: pool.submit(audit_agent, registry, s, executor) for s in batch}
+            futures = {s.agent_id: pool.submit(audit_agent, registry, s, executor,
+                                               config.judge) for s in batch}
             for agent_id, future in futures.items():
                 record = future.result()
                 if agent_id in results:  # keep the earlier outcome as evidence

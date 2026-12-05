@@ -119,8 +119,19 @@ def _parser() -> argparse.ArgumentParser:
                        help="re-run these agents even if already tested")
     audit.add_argument("--stale", action="store_true",
                        help="re-audit agents last tested under an older prompt version")
+    audit.add_argument("--only", nargs="+", default=[], metavar="AGENT_ID",
+                       help="audit only these agents")
+    audit.add_argument("--judge", action="store_true",
+                       help="also have a judge model grade each output (extra plan usage)")
     audit.add_argument("--status", action="store_true", help="show progress only")
     audit.add_argument("--watch", action="store_true", help="live progress bars until done")
+    compare = sub.add_parser("compare", help="specialists versus a generic agent, judged blind")
+    compare.add_argument("--out", type=Path, default=Path("audit/compare"))
+    compare.add_argument("--agents", nargs="+", default=None, metavar="AGENT_ID",
+                         help="specialists to compare (default: ten across domains)")
+    compare.add_argument("--concurrency", type=int, default=2)
+    compare.add_argument("--agent-timeout", type=int, default=DEFAULT_TIMEOUT_SECONDS)
+    compare.add_argument("--status", action="store_true", help="show results only")
     install = sub.add_parser("install-command",
                              help="install the global /sati command for Claude Code")
     install.add_argument("--dest", type=Path, default=DEFAULT_COMMAND_PATH)
@@ -290,6 +301,7 @@ def _agent_command(args: argparse.Namespace, registry: AgentRegistry) -> int:
 
 def _audit_command(args: argparse.Namespace, registry: AgentRegistry) -> int:
     from sati.audit import AuditConfig, load_results, render_progress, run_audit, watch
+    from sati.judge import ClaudeCodeJudge
 
     if args.watch:
         try:
@@ -302,14 +314,34 @@ def _audit_command(args: argparse.Namespace, registry: AgentRegistry) -> int:
         sandbox = args.out.resolve()
         executor = ClaudeCodeExecutor(sandbox, timeout=args.agent_timeout, max_turns=6)
         try:
+            judge = ClaudeCodeJudge() if args.judge else None
             run_audit(registry, executor, AuditConfig(sandbox, args.batch_size,
                                                       args.max_batches, args.concurrency,
-                                                      frozenset(args.retest), args.stale),
+                                                      frozenset(args.retest), args.stale,
+                                                      frozenset(args.only), judge),
                       log=lambda line: sys.stdout.write(line + "\n"))
         except ValueError as exc:  # e.g. an unknown --retest agent id
             sys.stderr.write(f"error: {exc}\n")
             return 2
     sys.stdout.write(render_progress(registry, load_results(args.out)) + "\n")
+    return 0
+
+
+def _compare_command(args: argparse.Namespace, registry: AgentRegistry) -> int:
+    from sati.compare import COMPARE_AGENTS, load_compare, render_compare, run_compare
+    from sati.judge import ClaudeCodeJudge
+
+    if not args.status:
+        agents = tuple(args.agents or COMPARE_AGENTS)
+        unknown = [a for a in agents if a not in registry]
+        if unknown:
+            sys.stderr.write(f"error: unknown agent id(s): {', '.join(unknown)}\n")
+            return 2
+        sandbox = args.out.resolve()
+        executor = ClaudeCodeExecutor(sandbox, timeout=args.agent_timeout, max_turns=6)
+        run_compare(registry, executor, ClaudeCodeJudge(), sandbox, agents, args.concurrency,
+                    log=lambda line: (sys.stdout.write(line + "\n"), sys.stdout.flush()))
+    sys.stdout.write(render_compare(load_compare(args.out)))
     return 0
 
 
@@ -400,6 +432,8 @@ def main(argv: list[str] | None = None) -> int:
         return _agent_command(args, registry)
     if args.command == "audit":
         return _audit_command(args, registry)
+    if args.command == "compare":
+        return _compare_command(args, registry)
     if args.command == "history":
         return _history_command(args)
     if args.command == "lessons":
