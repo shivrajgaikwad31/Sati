@@ -155,6 +155,15 @@ def _task_for(spec: AgentSpec) -> tuple[str, tuple[tuple[str, ...], ...]]:
 GENERIC_WORDS = frozenset({"agent", "developer", "engineer", "specialist", "new-app", "and"})
 
 
+def numbered(code: str) -> str:
+    """Code with line numbers, so agents can cite lines without counting them.
+
+    Comparison round 1: most accuracy points the judge took off, from specialists
+    and the generic agent alike, were for wrong line numbers.
+    """
+    return "".join(f"{n:>3}| {line}\n" for n, line in enumerate(code.splitlines(), start=1))
+
+
 def build_request(spec: AgentSpec) -> str:
     task, _ = _task_for(spec)
     return (
@@ -162,7 +171,8 @@ def build_request(spec: AgentSpec) -> str:
         f"Feature request: {FEATURE_REQUEST}\n"
         f"Task: {task}\n"
         f"Keep the deliverable under 400 words.\n\n"
-        f"Sample project file {SAMPLE_FILE}:\n```python\n{SAMPLE_CODE}```"
+        f"Sample project file {SAMPLE_FILE} (line numbers added):\n```python\n"
+        f"{numbered(SAMPLE_CODE)}```"
     )
 
 
@@ -213,7 +223,8 @@ def _own_words(spec: AgentSpec, text: str) -> str:
     The request names the agent and contains the sample code, so an answer that only
     repeats it would otherwise satisfy the role, domain and defect checks.
     """
-    copied = {line.strip().lower() for line in build_request(spec).splitlines()
+    source = build_request(spec).splitlines() + SAMPLE_CODE.splitlines()  # numbered or not
+    copied = {line.strip().lower() for line in source
               if len(line.strip()) >= MIN_ECHO_LINE_CHARS}
     return "\n".join(line for line in text.splitlines() if line.strip().lower() not in copied)
 

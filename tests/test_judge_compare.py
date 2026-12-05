@@ -232,3 +232,44 @@ def test_compare_status_and_unknown_agents(tmp_path, capsys):
     assert main(["compare", "--status", "--out", str(tmp_path)]) == 0
     assert "no comparisons yet" in capsys.readouterr().out
     assert main(["compare", "--agents", "nope", "--out", str(tmp_path)]) == 2
+
+
+# ------------------------------------- round 2: line numbers, bigger benchmark
+def test_the_sample_code_is_shown_with_line_numbers(registry):
+    from sati.audit import SAMPLE_CODE
+
+    request = build_request(registry.get("code-review-agent"))
+    lines = SAMPLE_CODE.splitlines()
+    paginate = next(n for n, line in enumerate(lines, start=1) if "def paginate" in line)
+    assert f"{paginate:>3}| def paginate" in request
+
+
+def test_quoting_the_code_without_numbers_still_counts_as_an_echo(registry):
+    from sati.audit import _own_words
+
+    spec = registry.get("code-review-agent")
+    quoted = "    end = start + page_size + 1\nThis is an off-by-one."
+    assert "page_size + 1" not in _own_words(spec, quoted)
+
+
+def test_benchmark_agents_takes_n_per_domain_keeping_the_hand_picked_first(registry):
+    from sati.compare import benchmark_agents
+
+    picked = benchmark_agents(registry, per_domain=2)
+    domains = {s.domain for s in registry.all()}
+    assert len(picked) == 2 * len(domains) == len(set(picked))
+    assert all(sum(registry.get(a).domain == d for a in picked) == 2 for d in domains)
+    assert set(COMPARE_AGENTS) <= set(picked)
+    assert set(COMPARE_AGENTS) <= set(benchmark_agents(registry, per_domain=1))
+
+
+def test_compare_per_domain_flag(monkeypatch, tmp_path):
+    import sati.compare as compare
+    from sati.cli import main
+
+    seen = {}
+    monkeypatch.setattr(compare, "run_compare",
+                        lambda registry, executor, judge, out, agents, conc, log:
+                        seen.setdefault("agents", agents))
+    assert main(["compare", "--per-domain", "2", "--out", str(tmp_path)]) == 0
+    assert len(seen["agents"]) == 26

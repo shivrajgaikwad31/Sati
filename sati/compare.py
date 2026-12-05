@@ -45,6 +45,19 @@ GENERIC_SPEC = AgentSpec(
                 "task: product, design, code, testing, security, operations and docs")
 
 
+def benchmark_agents(registry: AgentRegistry, per_domain: int) -> tuple[str, ...]:
+    """``per_domain`` agents from every domain: the hand-picked ones first, then
+    the rest in registry order."""
+    by_domain: dict[str, list[str]] = {spec.domain: [] for spec in registry.all()}
+    for agent_id in COMPARE_AGENTS:
+        by_domain[registry.get(agent_id).domain].append(agent_id)
+    for spec in registry.all():
+        chosen = by_domain[spec.domain]
+        if spec.agent_id not in chosen:
+            chosen.append(spec.agent_id)
+    return tuple(a for chosen in by_domain.values() for a in chosen[:per_domain])
+
+
 def generic_for(spec: AgentSpec) -> AgentSpec:
     """The generic agent, in the specialist's phase (same permissions) and tier."""
     return replace(GENERIC_SPEC, phase=spec.phase, tier=spec.tier)

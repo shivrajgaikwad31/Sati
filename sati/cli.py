@@ -129,6 +129,8 @@ def _parser() -> argparse.ArgumentParser:
     compare.add_argument("--out", type=Path, default=Path("audit/compare"))
     compare.add_argument("--agents", nargs="+", default=None, metavar="AGENT_ID",
                          help="specialists to compare (default: ten across domains)")
+    compare.add_argument("--per-domain", type=int, default=0, metavar="N",
+                         help="compare N agents from every domain instead")
     compare.add_argument("--concurrency", type=int, default=2)
     compare.add_argument("--agent-timeout", type=int, default=DEFAULT_TIMEOUT_SECONDS)
     compare.add_argument("--status", action="store_true", help="show results only")
@@ -328,20 +330,21 @@ def _audit_command(args: argparse.Namespace, registry: AgentRegistry) -> int:
 
 
 def _compare_command(args: argparse.Namespace, registry: AgentRegistry) -> int:
-    from sati.compare import COMPARE_AGENTS, load_compare, render_compare, run_compare
+    import sati.compare as compare
     from sati.judge import ClaudeCodeJudge
 
     if not args.status:
-        agents = tuple(args.agents or COMPARE_AGENTS)
+        agents = tuple(args.agents or (compare.benchmark_agents(registry, args.per_domain)
+                                       if args.per_domain > 0 else compare.COMPARE_AGENTS))
         unknown = [a for a in agents if a not in registry]
         if unknown:
             sys.stderr.write(f"error: unknown agent id(s): {', '.join(unknown)}\n")
             return 2
         sandbox = args.out.resolve()
         executor = ClaudeCodeExecutor(sandbox, timeout=args.agent_timeout, max_turns=6)
-        run_compare(registry, executor, ClaudeCodeJudge(), sandbox, agents, args.concurrency,
+        compare.run_compare(registry, executor, ClaudeCodeJudge(), sandbox, agents, args.concurrency,
                     log=lambda line: (sys.stdout.write(line + "\n"), sys.stdout.flush()))
-    sys.stdout.write(render_compare(load_compare(args.out)))
+    sys.stdout.write(compare.render_compare(compare.load_compare(args.out)))
     return 0
 
 
