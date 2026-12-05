@@ -30,8 +30,7 @@ S = AgentState
 C, I, Q = Intent.CHANGE, Intent.INVESTIGATE, Intent.QUESTION
 CODE_COMPANIONS = {"feature-implementer", "unit-testing-agent", "code-review-agent",
                    "build-error-resolver"}
-ACADEMIC_AGENTS = {"academic-researcher", "manuscript-editor", "citation-verifier",
-                   "manuscript-reviewer"}
+ACADEMIC_AGENTS = {"academic-researcher", "manuscript-editor", "manuscript-reviewer"}
 SOURCE = ("We recruited 1,240 participants (Smith et al., 2019). Accuracy rose to 87.5% "
           "(p = 0.03), in line with Brown (2017).\n")
 FAITHFUL = ("# Results\nOf 1240 participants, accuracy was 87.5 % (p = .03), as Brown (2017) "
@@ -55,7 +54,8 @@ SCENARIOS = [
     ("Check the statistical analysis and results in my dissertation", I, {"data-scientist"}),
     ("Which journal should I submit my research paper to?", Q, {"academic-researcher"}),
     ("Peer review my manuscript before journal submission", I, {"manuscript-reviewer"}),
-    ("Verify the citations and references in my manuscript", I, {"citation-verifier"}),
+    # citation-verifier lost its benchmark (compare_academic_v2): the researcher checks.
+    ("Verify the citations and references in my manuscript", I, {"academic-researcher"}),
     ("Check my paper for plagiarism risks", I, {"manuscript-reviewer"}),
     ("Assess my dissertation and shortlist journals for it", I, {"academic-researcher"}),
     ("Format my manuscript to the author guidelines of the target journal", C,
@@ -135,7 +135,6 @@ def _claude_result():
 
 
 @pytest.mark.parametrize("agent_id,web", [("academic-researcher", True),
-                                          ("citation-verifier", True),
                                           ("manuscript-reviewer", False),
                                           ("python-developer", False)])
 def test_only_research_agents_get_pre_approved_web_tools(registry, monkeypatch, agent_id,
@@ -528,14 +527,15 @@ def _record(agent, repeat, winner, spec_score, gen_score, spec_tok, gen_tok,
 def test_keep_rule_needs_quality_and_token_economy():
     from sati.compare import agent_summary
 
-    expected = ["missing reference", "wrong year", "nonexistent reference", "wrong pages"]
-    cheap_and_better = [_record("citation-verifier", r, "specialist", 4.5, 4.0, 110, 100,
+    expected = ["inconsistent statistic", "causal overclaim", "data availability",
+                "wrong percentage"]
+    cheap_and_better = [_record("manuscript-reviewer", r, "specialist", 4.5, 4.0, 110, 100,
                                 expected, expected[:2]) for r in range(3)]
-    summary = agent_summary("citation-verifier", cheap_and_better)
+    summary = agent_summary("manuscript-reviewer", cheap_and_better)
     assert summary["passes"] and summary["recall"] == (1.0, 0.5)
-    costly = [_record("citation-verifier", r, "specialist", 4.5, 4.0, 200, 100)
+    costly = [_record("manuscript-reviewer", r, "specialist", 4.5, 4.0, 200, 100)
               for r in range(3)]
-    assert not agent_summary("citation-verifier", costly)["passes"]
+    assert not agent_summary("manuscript-reviewer", costly)["passes"]
     unfaithful = [_record("manuscript-editor", r, "specialist", 4.5, 4.0, 100, 100,
                           spec_fid=["number '22.6%' ..."] if r == 1 else [], gen_fid=[])
                   for r in range(3)]
@@ -571,7 +571,7 @@ def test_repeats_are_separate_resumable_runs(registry, tmp_path):
     assert "keep rule" in compare.render_compare(compare.load_compare(tmp_path))
 
 
-@pytest.mark.parametrize("agent_id,web", [("citation-verifier", True),
+@pytest.mark.parametrize("agent_id,web", [("academic-researcher", True),
                                           ("manuscript-reviewer", False)])
 def test_generic_opponent_gets_the_web_exactly_when_the_specialist_does(registry, agent_id,
                                                                         web):

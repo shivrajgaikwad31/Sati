@@ -54,7 +54,7 @@ ACADEMIC_GENERIC_SPEC = replace(
                 "writing task: assessment, writing, editing, citation checks and peer review")
 GENERIC_WEB_ID = "generic-academic-web"
 COMPARE_WEB_AGENTS = WEB_AGENTS | {GENERIC_WEB_ID}
-ACADEMIC_COMPARE_AGENTS = ("academic-researcher", "manuscript-editor", "citation-verifier",
+ACADEMIC_COMPARE_AGENTS = ("academic-researcher", "manuscript-editor",
                            "manuscript-reviewer")
 
 

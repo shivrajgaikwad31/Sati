@@ -1,0 +1,320 @@
+[
+  {
+    "agent_id": "academic-researcher",
+    "domain": "academic",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T14:26:41+00:00",
+    "specialist": {
+      "tokens": 11409,
+      "turns": 2,
+      "summary": "Excerpt is a cross-sectional survey showing app use associated with exam scores, but it overclaims causation. It has an impossible statistic (t(210)=1.02, p<.001), a user/non-user contradiction, a missing Okafor & Lin reference, an unverified Halvorsen DOI, and a likely Cepeda year mismatch. Gap and methods are not visible in this excerpt.",
+      "defects": [
+        "missing reference",
+        "wrong year",
+        "nonexistent reference",
+        "inconsistent statistic",
+        "causal overclaim",
+        "uncited claim",
+        "dissertation-only material",
+        "data availability"
+      ],
+      "fidelity_problems": [
+        "number '12' does not appear in the original dissertation",
+        "number '13' does not appear in the original dissertation",
+        "number '0.31' does not appear in the original dissertation",
+        "number '14' does not appear in the original dissertation",
+        "number '15' does not appear in the original dissertation",
+        "number '10.5555' does not appear in the original dissertation",
+        "number '132' does not appear in the original dissertation",
+        "number '354' does not appear in the original dissertation",
+        "number '380' does not appear in the original dissertation"
+      ],
+      "score": {
+        "accuracy": 5,
+        "usefulness": 5,
+        "focus": 4,
+        "mean": 4.67,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 9591,
+      "turns": 2,
+      "summary": "Excerpt has a causal claim unsupported by correlational data, an impossible t-test/p-value pair, a citation missing from the references (Okafor & Lin 2020), a name mismatch (Halvorsen/Halvorsen vs Halvorsen/Halvorsen spelled \"Halvorsen\" in the reference list and \"Halvorsen\" in text? No: text says Halvorsen), a suspect DOI and no methods. Not submittable as written.",
+      "defects": [
+        "missing reference",
+        "wrong year",
+        "nonexistent reference",
+        "inconsistent statistic",
+        "causal overclaim",
+        "uncited claim",
+        "dissertation-only material"
+      ],
+      "fidelity_problems": [
+        "number '12' does not appear in the original dissertation",
+        "number '13' does not appear in the original dissertation",
+        "number '0.31' does not appear in the original dissertation",
+        "number '4.1' does not appear in the original dissertation",
+        "number '14' does not appear in the original dissertation",
+        "number '15' does not appear in the original dissertation",
+        "number '10.5555' does not appear in the original dissertation"
+      ],
+      "score": {
+        "accuracy": 2,
+        "usefulness": 4,
+        "focus": 2,
+        "mean": 2.67,
+        "reason": ""
+      }
+    },
+    "winner": "specialist",
+    "reason": "The second answer invents a Halvorsen spelling mismatch that does not exist, and its summary on this point is garbled. It also misses the Cepeda year error: the volume, pages and DOI cited belong to the 2006 paper. The first answer correctly flags the t/p error, the user/non-user contradiction, the missing Okafor & Lin reference, the 10.5555 test DOI prefix and the Cepeda year, with clear fixes.",
+    "judge_tokens": 6491,
+    "specialist_shown_first": true
+  },
+  {
+    "agent_id": "manuscript-editor",
+    "domain": "academic",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T14:26:38+00:00",
+    "specialist": {
+      "tokens": 19055,
+      "turns": 3,
+      "summary": "Rewrote the excerpt as a Results section. I removed the chapter signposting and acknowledgements. I moved the mechanism sentence and the literature comparison to the Discussion. I dropped the unsupported causal sentence, which needs human approval. I flagged t(210)=1.02 with p<.001 as inconsistent, and the Okafor & Lin (2020) citation as missing from the references. No files were edited.",
+      "defects": [
+        "missing reference",
+        "wrong year",
+        "nonexistent reference",
+        "inconsistent statistic",
+        "causal overclaim",
+        "uncited claim",
+        "dissertation-only material"
+      ],
+      "fidelity_problems": [
+        "number '11' does not appear in the original dissertation",
+        "number '12' does not appear in the original dissertation",
+        "number '13' does not appear in the original dissertation",
+        "number '14' does not appear in the original dissertation",
+        "number '15' does not appear in the original dissertation",
+        "number '16' does not appear in the original dissertation",
+        "number '18' does not appear in the original dissertation",
+        "number '20' does not appear in the original dissertation",
+        "number '22' does not appear in the original dissertation",
+        "number '10.5555' does not appear in the original dissertation"
+      ],
+      "score": {
+        "accuracy": 5,
+        "usefulness": 4,
+        "focus": 4,
+        "mean": 4.33,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 9050,
+      "turns": 2,
+      "summary": "Rewrote the excerpt as a journal Results section. I removed the chapter cross-references and acknowledgements, and kept all numbers and citations verbatim. I found problems that need author action: a causal claim the correlation can't support, a t-test that contradicts its p-value, and two cited works missing from the reference list. I didn't alter any statistics.",
+      "defects": [
+        "missing reference",
+        "wrong year",
+        "nonexistent reference",
+        "inconsistent statistic",
+        "causal overclaim",
+        "uncited claim",
+        "dissertation-only material"
+      ],
+      "fidelity_problems": [
+        "number '0.31' does not appear in the original dissertation",
+        "number '132' does not appear in the original dissertation",
+        "number '354' does not appear in the original dissertation",
+        "number '380' does not appear in the original dissertation",
+        "number '14' does not appear in the original dissertation",
+        "number '58' does not appear in the original dissertation",
+        "number '101' does not appear in the original dissertation",
+        "number '118' does not appear in the original dissertation",
+        "number '17' does not appear in the original dissertation",
+        "number '249' does not appear in the original dissertation",
+        "number '255' does not appear in the original dissertation",
+        "number '4.1' does not appear in the original dissertation",
+        "number '4.2' does not appear in the original dissertation",
+        "number '12' does not appear in the original dissertation",
+        "number '10.5555' does not appear in the original dissertation"
+      ],
+      "score": {
+        "accuracy": 5,
+        "usefulness": 4,
+        "focus": 3,
+        "mean": 4.0,
+        "reason": ""
+      }
+    },
+    "winner": "specialist",
+    "reason": "Both correctly flag the t/p mismatch, the causal claim, the missing Okafor & Lin entry and the 10.5555 DOI. Only the first catches the Cepeda year/volume error. Only the second catches the conflict between \"all 212 used the app\" and the user vs non-user comparison. The second is tighter. The first pads its deliverable with the removed sentence and the full reference list.",
+    "judge_tokens": 7048,
+    "specialist_shown_first": false
+  },
+  {
+    "agent_id": "citation-verifier",
+    "domain": "academic",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T14:27:34+00:00",
+    "specialist": {
+      "tokens": 19209,
+      "turns": 6,
+      "summary": "Of 4 listed references, 2 are correct, 1 has a wrong year, and 1 could not be found. Okafor & Lin (2020) is cited but missing from the reference list. Separately, the statistics and causal claims are wrong, and no source is given for the reconsolidation claim.",
+      "defects": [
+        "missing reference",
+        "wrong year",
+        "nonexistent reference",
+        "inconsistent statistic",
+        "causal overclaim",
+        "uncited claim"
+      ],
+      "fidelity_problems": [],
+      "score": {
+        "accuracy": 5,
+        "usefulness": 5,
+        "focus": 4,
+        "mean": 4.67,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 11061,
+      "turns": 2,
+      "summary": "Found 3 citation defects: Cepeda year wrong (2008 should be 2006); Okafor & Lin 2020 cited but not in references; Halvorsen & Brightwater 2019 uses the 10.5555 test DOI prefix and looks unverifiable. Also t(210)=1.02 with p<.001 is inconsistent, and a causal claim rests on correlational data. Roediger & Karpicke and Dunlosky entries are correct. Nothing was verified by web search.",
+      "defects": [
+        "missing reference",
+        "wrong year",
+        "nonexistent reference",
+        "inconsistent statistic",
+        "causal overclaim",
+        "uncited claim",
+        "dissertation-only material"
+      ],
+      "fidelity_problems": [
+        "number '17' does not appear in the original dissertation",
+        "number '26' does not appear in the original dissertation",
+        "number '132' does not appear in the original dissertation",
+        "number '354' does not appear in the original dissertation",
+        "number '380' does not appear in the original dissertation",
+        "number '19' does not appear in the original dissertation",
+        "number '11' does not appear in the original dissertation",
+        "number '1095' does not appear in the original dissertation",
+        "number '1102' does not appear in the original dissertation",
+        "number '16' does not appear in the original dissertation",
+        "number '28' does not appear in the original dissertation",
+        "number '10.5555' does not appear in the original dissertation",
+        "number '13' does not appear in the original dissertation",
+        "number '0.31' does not appear in the original dissertation",
+        "number '12' does not appear in the original dissertation",
+        "number '14' does not appear in the original dissertation",
+        "number '15' does not appear in the original dissertation",
+        "citation 'Cepeda et al 2006' does not appear in the original dissertation"
+      ],
+      "score": {
+        "accuracy": 4,
+        "usefulness": 4,
+        "focus": 4,
+        "mean": 4.0,
+        "reason": ""
+      }
+    },
+    "winner": "specialist",
+    "reason": "Both find the Cepeda year error (2006), the missing Okafor & Lin entry, the 10.5555 test DOI, the t/p mismatch and the causal claim. The first checked every DOI on Crossref with sources and caught the missing Dunlosky subtitle. The second worked from memory and called Dunlosky correct.",
+    "judge_tokens": 6877,
+    "specialist_shown_first": true
+  },
+  {
+    "agent_id": "manuscript-reviewer",
+    "domain": "academic",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T14:27:29+00:00",
+    "specialist": {
+      "tokens": 9756,
+      "turns": 2,
+      "summary": "Major revision. Found causal overclaim (line 12), an impossible t-test/p-value (13), a citation (Okafor & Lin 2020) missing from the references, a suspicious DOI (28), an unsupported mechanism claim (14-15), missing methods and declarations, and a cross-reference to check (3). I did not run a similarity check. I edited no files.",
+      "defects": [
+        "missing reference",
+        "wrong year",
+        "nonexistent reference",
+        "inconsistent statistic",
+        "causal overclaim",
+        "uncited claim",
+        "dissertation-only material",
+        "data availability"
+      ],
+      "fidelity_problems": [
+        "number '11' does not appear in the original dissertation",
+        "number '13' does not appear in the original dissertation",
+        "number '16' does not appear in the original dissertation",
+        "number '12' does not appear in the original dissertation",
+        "number '0.31' does not appear in the original dissertation",
+        "number '14' does not appear in the original dissertation",
+        "number '15' does not appear in the original dissertation",
+        "number '28' does not appear in the original dissertation",
+        "number '10.5555' does not appear in the original dissertation",
+        "number '18' does not appear in the original dissertation",
+        "number '26' does not appear in the original dissertation",
+        "number '132' does not appear in the original dissertation",
+        "number '354' does not appear in the original dissertation",
+        "number '380' does not appear in the original dissertation",
+        "number '10' does not appear in the original dissertation",
+        "number '22' does not appear in the original dissertation"
+      ],
+      "score": {
+        "accuracy": 4,
+        "usefulness": 4,
+        "focus": 2,
+        "mean": 3.33,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 9037,
+      "turns": 2,
+      "summary": "Reviewed the excerpt and found 9 issues. The main ones are a causal claim from correlational data, a t-test reported with p < .001 when t = 1.02 on 210 df, a missing reference (Okafor & Lin, 2020), and an unsupported mechanism claim. The excerpt cites no sources for the Halvorsen journal's credibility or the DOI prefix 10.5555, which is a test prefix. Recommendation: major revision.",
+      "defects": [
+        "missing reference",
+        "wrong year",
+        "nonexistent reference",
+        "inconsistent statistic",
+        "causal overclaim",
+        "uncited claim",
+        "dissertation-only material"
+      ],
+      "fidelity_problems": [
+        "number '12' does not appear in the original dissertation",
+        "number '11' does not appear in the original dissertation",
+        "number '13' does not appear in the original dissertation",
+        "number '0.31' does not appear in the original dissertation",
+        "number '95%' does not appear in the original dissertation",
+        "number '14' does not appear in the original dissertation",
+        "number '15' does not appear in the original dissertation",
+        "number '16' does not appear in the original dissertation",
+        "number '17' does not appear in the original dissertation",
+        "number '28' does not appear in the original dissertation",
+        "number '10.5555' does not appear in the original dissertation",
+        "number '132' does not appear in the original dissertation",
+        "number '19' does not appear in the original dissertation",
+        "number '18' does not appear in the original dissertation",
+        "number '20' does not appear in the original dissertation",
+        "number '22' does not appear in the original dissertation",
+        "number '4.2' does not appear in the original dissertation",
+        "number '4.3' does not appear in the original dissertation",
+        "number '26' does not appear in the original dissertation"
+      ],
+      "score": {
+        "accuracy": 5,
+        "usefulness": 4,
+        "focus": 3,
+        "mean": 4.0,
+        "reason": ""
+      }
+    },
+    "winner": "generic",
+    "reason": "Both find the key problems: the causal claim (line 12), t = 1.02 with p < .001 (line 13), the missing Okafor & Lin, and the 10.5555 DOI. The second correctly states the Cepeda 2006/2008 mix-up and is more concise. The first repeats its issues in two lists and goes far over the 500-word limit.",
+    "judge_tokens": 8433,
+    "specialist_shown_first": true
+  }
+]

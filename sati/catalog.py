@@ -303,12 +303,11 @@ ADDED_ROLES: dict[str, tuple[Entry, ...]] = {
     "academic": (
         ("academic-researcher", "literature-review academic-research related-work "
          "research-gap research-contribution research-quality journal-paper "
-         "journal-selection which-journal target-journal author-guidelines predatory",
+         "journal-selection which-journal target-journal author-guidelines predatory "
+         "citation citations references bibliography doi dois reference-list",
          None, None),
         ("manuscript-editor", "proofread proofreading copy-edit copyedit academic-writing "
          "academic-tone", P.BUILD, T.STANDARD),
-        ("citation-verifier", "citation citations references bibliography doi dois "
-         "reference-list", P.VERIFY, T.LIGHT),
         ("manuscript-reviewer", "peer-review reviewer-comments journal-submission plagiarism "
          "paraphrase paraphrasing submission-ready", P.VERIFY, None),
     ),

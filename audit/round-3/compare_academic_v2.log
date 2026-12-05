@@ -1,0 +1,36 @@
+  generic    academic-researcher
+  specialist academic-researcher#1
+  specialist academic-researcher#2
+  specialist manuscript-editor
+  generic    manuscript-editor#1
+  generic    manuscript-editor#2
+  generic    citation-verifier
+  generic    citation-verifier#1
+  generic    citation-verifier#2
+  specialist manuscript-reviewer
+  specialist manuscript-reviewer#1
+  specialist manuscript-reviewer#2
+agent                  domain             winner      spec   gen  spec tok  gen tok
+academic-researcher    academic           generic     3.33  4.33     11206    22695
+academic-researcher#1  academic           specialist  4.67   4.0     22102    10962
+academic-researcher#2  academic           specialist  3.67   3.0     10579    10159
+manuscript-editor      academic           specialist  4.33  2.67     18789    19562
+manuscript-editor#1    academic           generic     4.67  4.67     18960     9520
+manuscript-editor#2    academic           generic      4.0   4.0     10549    18654
+citation-verifier      academic           generic     3.33   4.0     18737    11279
+citation-verifier#1    academic           generic     3.33  4.33     18692    10373
+citation-verifier#2    academic           generic     3.33  4.67     18808    10260
+manuscript-reviewer    academic           specialist  4.67  3.33     10563     9145
+manuscript-reviewer#1  academic           specialist  3.67  3.33     10428     9386
+manuscript-reviewer#2  academic           specialist  3.67  2.67     10762     9161
+
+specialist wins 6, generic wins 6, ties 0 (of 12)
+mean score: specialist 3.89, generic 3.75
+mean tokens: specialist 15015, generic 12596
+
+per agent              runs wins  spec   gen  tok x  recall s/g faithful s/g  keep rule
+academic-researcher       3    2  3.89  3.78   1.00           -            -  pass
+manuscript-editor         3    1  4.33  3.78   1.01           -          3/3  pass
+citation-verifier         3    0  3.33  4.33   1.76   1.00/1.00            -  fail
+manuscript-reviewer       3    3  4.00  3.11   1.15   0.92/0.75            -  pass
+exit 0

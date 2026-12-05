@@ -44,10 +44,10 @@ LEAN_FLAGS = ("--no-session-persistence", "--setting-sources", "project",
               "--disable-slash-commands")
 READ_ONLY_TOOLS = "Read,Grep,Glob"
 EDIT_TOOLS = "Read,Grep,Glob,Edit,Write"
-# Academic agents must check journal and reference facts against live sources. Only
-# these two get the web, pre-approved: in -p mode an unapproved WebFetch is denied.
+# The academic researcher must check journal and reference facts against live sources.
+# Only it gets the web, pre-approved: in -p mode an unapproved WebFetch is denied.
 WEB_TOOLS = "WebSearch,WebFetch"
-WEB_AGENTS = frozenset({"academic-researcher", "citation-verifier"})
+WEB_AGENTS = frozenset({"academic-researcher"})
 WEB_MAX_TURNS = 20  # a fetch per reference or journal page needs more turns
 ANALYZER_MODEL = "claude-opus-5-5"
 DEFAULT_TIMEOUT_SECONDS = 900

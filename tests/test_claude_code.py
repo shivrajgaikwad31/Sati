@@ -187,7 +187,7 @@ def test_plan_json_contains_only_selected_agents_with_prompts(capsys):
     assert main(["plan", "--json", AUTH]) == 0
     data = json.loads(capsys.readouterr().out)
     agents = [a for s in data["stages"] for a in s["agents"]]
-    assert data["activated"] == len(agents) == 9 and data["registered"] == 206
+    assert data["activated"] == len(agents) == 9 and data["registered"] == 205
     review = next(a for a in agents if a["agent_id"] == "code-review-agent")
     assert review["essential"] and review["model_alias"] == "sonnet"
     assert review["system_prompt"].startswith("You are the Code Review Agent")

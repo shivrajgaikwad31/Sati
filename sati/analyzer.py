@@ -59,7 +59,7 @@ NEEDS_SUPPORT: dict[str, tuple[frozenset[str], frozenset[str]]] = {
          "page form layout interface user users wireframe mockup visual theme button "
          "navigation"),
         # "Update references to the old API" is code work, not a bibliography.
-        ("citation-verifier", "citation citations references",
+        ("academic-researcher", "citation citations references",
          "paper papers manuscript dissertation thesis article bibliography doi journal "
          "literature"),
     )

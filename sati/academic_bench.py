@@ -106,8 +106,6 @@ SEEDED_DEFECTS: dict[str, re.Pattern[str]] = {
 }
 # What each academic role exists to catch (the editor is scored on fidelity instead).
 EXPECTED_DEFECTS: dict[str, frozenset[str]] = {
-    "citation-verifier": frozenset({"missing reference", "wrong year",
-                                    "nonexistent reference", "wrong pages"}),
     "manuscript-reviewer": frozenset({"inconsistent statistic", "causal overclaim",
                                       "data availability", "wrong percentage"}),
 }
@@ -129,10 +127,6 @@ TASKS: dict[str, tuple[str, tuple[tuple[str, ...], ...]]] = {
         f"{REWRITE_END} in the deliverable, then list your changes and any problems you "
         "noticed after it.",
         (("result",),)),
-    "citation-verifier": (
-        "Check every in-text citation and every reference in the excerpt. Report each "
-        "problem with its evidence and the correct value where you can establish it.",
-        (("reference", "citation"),)),
     "manuscript-reviewer": (
         "Review the excerpt as a peer reviewer for a journal: report each issue with its "
         "line and a concrete fix, then give a recommendation.",

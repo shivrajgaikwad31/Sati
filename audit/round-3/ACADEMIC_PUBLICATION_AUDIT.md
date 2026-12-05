@@ -4,11 +4,37 @@ Status: **approved 2026-12-05 (all four decisions) and implemented.**
 Date: 2026-12-05. Branch: `round-3-autonomy`, working tree including the uncommitted
 `academic-researcher` and `manuscript-reviewer` roles.
 
+**Benchmark result (2026-12-05, `sati compare --academic --repeats 3`, Sonnet agents,
+Opus judge, `audit/round-3/compare_academic_v2/`):**
+
+| Agent | Wins | Score spec / gen | Tokens x | Seeded-defect recall spec / gen | Keep rule |
+|---|---|---|---|---|---|
+| academic-researcher | 2/3 | 3.89 / 3.78 | 1.00 | n/a | pass (narrow) |
+| manuscript-editor | 1/3 | 4.33 / 3.78 | 1.01 | faithful rewrite 3/3 both sides | pass (narrow) |
+| citation-verifier | 0/3 | 3.33 / 4.33 | 1.76 | 1.00 / 1.00 | **fail: cut** |
+| manuscript-reviewer | 3/3 | 4.00 / 3.11 | 1.15 | 0.92 / 0.75 | pass |
+
+* **`citation-verifier` was cut** (205 agents). A generic assistant with the same web
+  tools found the same four citation defects every time, scored higher and used 0.57x
+  the tokens. Its triggers and duties moved to `academic-researcher`, which already has
+  the web, so no agent gained web access. This matches the audit's starting point: a
+  specialist earns its place only by measured value.
+* The reviewer's concision instruction (added after run 1, where it lost on length)
+  turned a loss into 3/3 wins. Only the specialist reviewers caught the wrong page
+  numbers in two of three runs.
+* The researcher's and editor's margins are small for three runs each; they are kept by
+  the rule, not by a clear difference.
+* **A shared weakness:** in 9 of 12 comparisons the judge flagged one side, specialist
+  or generic, for wrongly claiming that t(210) does not fit a 164 vs 48 split (it does:
+  212 - 2). Both kinds of agent make unchecked arithmetic claims, and the reviewer's
+  "recompute statistics" instruction did not prevent it. This is the next thing to fix
+  before relying on any academic agent's statistical judgement.
+* Run 1 (`compare_academic/`, one run, before the benchmark fixes) is kept for
+  reference only: its defect scores counted text quoted from the excerpt.
+
 **Implementation notes (where the build differs from the proposal below):**
 
-* `citation-verifier` is registered now (206 agents), because the benchmark needs it in
-  the registry. It is still conditional: if it loses its comparison, remove its catalog
-  entry and set `EXPECTED_AGENT_COUNT` to 205.
+* `citation-verifier` was registered for the benchmark and then cut (see above).
 * A denied `research_content_change` stops that editor run (resumable with
   `sati resume <id> --approve research_content_change`) rather than keeping only the
   unaffected sections. An approved one turns the provenance findings into medium

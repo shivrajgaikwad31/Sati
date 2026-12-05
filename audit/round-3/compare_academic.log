@@ -1,0 +1,14 @@
+  specialist academic-researcher
+  specialist manuscript-editor
+  specialist citation-verifier
+  generic    manuscript-reviewer
+agent                  domain             winner      spec   gen  spec tok  gen tok
+academic-researcher    academic           specialist  4.67  2.67     11409     9591
+manuscript-editor      academic           specialist  4.33   4.0     19055     9050
+citation-verifier      academic           specialist  4.67   4.0     19209    11061
+manuscript-reviewer    academic           generic     3.33   4.0      9756     9037
+
+specialist wins 3, generic wins 1, ties 0 (of 4)
+mean score: specialist 4.25, generic 3.67
+mean tokens: specialist 14857, generic 9685
+exit 0

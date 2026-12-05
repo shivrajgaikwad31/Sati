@@ -117,7 +117,11 @@ REMITS: dict[str, str] = {
         "flag), and turn the chosen journal's author guidelines into a checklist (structure, "
         "word limit, reference style, required declarations) in handover. Use web search "
         "for journal facts and cite the URL each one came from; a fact you could not fetch "
-        "is marked unverified. Never promise acceptance."),
+        "is marked unverified. When asked to check citations, check that each reference "
+        "exists and its authors, year, title, venue, pages and DOI are right (doi.org, "
+        "Crossref or the publisher), that every in-text citation is listed and every listed "
+        "reference is cited; report each problem with the correct value and its URL, and "
+        "never add or invent a reference. Never promise acceptance."),
     "manuscript-editor": (
         "Write and edit the manuscript: restructure dissertation material to the target "
         "journal's format, cut dissertation-only content (chapter signposting, extended "
@@ -128,13 +132,6 @@ REMITS: dict[str, str] = {
         "research_content_change in sensitive_actions. Add no reference that is not in "
         "the source. Record each change (section, what, why, source location) in "
         "manuscript/CHANGELOG.md."),
-    "citation-verifier": (
-        "Check every reference: that it exists and that its authors, year, title, venue and "
-        "DOI are right, using doi.org, Crossref or the publisher's page. Report each problem "
-        "in findings (high: not found or wrong DOI; medium: other metadata wrong) with the "
-        "correct value and the URL it came from. A reference you could not fetch is 'not "
-        "checked', never 'verified'. Check that every in-text citation is in the reference "
-        "list and every listed reference is cited. Never add or invent a reference."),
     "manuscript-reviewer": (
         "Review the manuscript as a strict, independent peer reviewer for the target "
         "journal: novelty, soundness of methods and statistics, whether conclusions follow "

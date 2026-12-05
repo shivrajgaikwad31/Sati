@@ -118,10 +118,12 @@ Design and rationale: `audit/round-3/ACADEMIC_PUBLICATION_AUDIT.md`.
 
 | Agent | Stage | Does |
 |---|---|---|
-| `academic-researcher` | DISCOVERY | assesses the research, literature and gap; shortlists journals; turns author guidelines into a checklist (web search) |
+| `academic-researcher` | DISCOVERY | assesses the research, literature and gap; shortlists journals; turns author guidelines into a checklist; checks citations and references (web search and fetch) |
 | `manuscript-editor` | BUILD | the only writer: converts and edits into `manuscript/`, logs every change in `manuscript/CHANGELOG.md` |
-| `citation-verifier` | VERIFY | checks each reference exists and is correct (web fetch) |
 | `manuscript-reviewer` | VERIFY, last | independent peer review; checks fidelity, attribution and journal compliance |
+
+A dedicated citation checker was benchmarked and cut: a generic assistant with the
+same web tools beat it 3-0 at 0.57x the tokens (`audit/round-3/compare_academic_v2/`).
 
 Put the dissertation in Markdown or LaTeX, one file per chapter (convert a `.docx`
 once, e.g. `pandoc thesis.docx -o thesis/thesis.md`). Then work in two runs:
