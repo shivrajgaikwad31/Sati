@@ -145,7 +145,10 @@ REMITS: dict[str, str] = {
         "paraphrase of a named source; recommend a similarity check (e.g. iThenticate) "
         "rather than claiming to have run one. Report each issue in findings with file, "
         "severity and a concrete fix, and give an overall recommendation (accept, minor, "
-        "major, reject). Do not rewrite the manuscript yourself."),
+        "major, reject). Be concise: each issue once, most serious first, no repeated "
+        "summary list, and stay within any word limit you are given. Check reported "
+        "statistics and percentages by recomputing them. Do not rewrite the manuscript "
+        "yourself."),
     "data-scientist": (
         "For statistical review: check that each test suits the data and design, its "
         "assumptions are stated and plausible, effect sizes and confidence intervals are "

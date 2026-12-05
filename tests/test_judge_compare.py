@@ -269,7 +269,7 @@ def test_compare_per_domain_flag(monkeypatch, tmp_path):
 
     seen = {}
     monkeypatch.setattr(compare, "run_compare",
-                        lambda registry, executor, judge, out, agents, conc, log:
+                        lambda registry, executor, judge, out, agents, conc, log, repeats=1:
                         seen.setdefault("agents", agents))
     assert main(["compare", "--per-domain", "2", "--out", str(tmp_path)]) == 0
     assert len(seen["agents"]) == 28  # 14 domains

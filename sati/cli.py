@@ -138,6 +138,8 @@ def _parser() -> argparse.ArgumentParser:
                          help="compare N agents from every domain instead")
     compare.add_argument("--concurrency", type=int, default=2)
     compare.add_argument("--agent-timeout", type=int, default=DEFAULT_TIMEOUT_SECONDS)
+    compare.add_argument("--repeats", type=int, default=1, metavar="N",
+                         help="run each comparison N times (the keep rule needs 3)")
     compare.add_argument("--academic", action="store_true",
                          help="compare the academic agents on the dissertation excerpt")
     compare.add_argument("--status", action="store_true", help="show results only")
@@ -380,7 +382,8 @@ def _compare_command(args: argparse.Namespace, registry: AgentRegistry) -> int:
         executor = ClaudeCodeExecutor(sandbox, timeout=args.agent_timeout, max_turns=6,
                                       web_agents=compare.COMPARE_WEB_AGENTS)
         compare.run_compare(registry, executor, ClaudeCodeJudge(), sandbox, agents, args.concurrency,
-                    log=lambda line: (sys.stdout.write(line + "\n"), sys.stdout.flush()))
+                    log=lambda line: (sys.stdout.write(line + "\n"), sys.stdout.flush()),
+                    repeats=args.repeats)
     sys.stdout.write(compare.render_compare(compare.load_compare(args.out)))
     return 0
 

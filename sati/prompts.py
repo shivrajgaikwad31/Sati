@@ -24,7 +24,8 @@ from sati.standards import CODE_QUALITY_STANDARD, NON_CODE_ROLES
 #    are shown up front.
 # 10: the verifier must cite at least one file for every criterion.
 # 11: academic roles; changing a research finding is a sensitive action.
-PROMPT_VERSION = "11"
+# 12: the manuscript reviewer is told to be concise and to recompute statistics.
+PROMPT_VERSION = "12"
 
 # Live runs 20261204-121023-8b40 and -121843-71c3: the quality-gate criteria came back
 # with no file cited in both runs, so their evidence could not be checked.

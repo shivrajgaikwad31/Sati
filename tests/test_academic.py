@@ -450,11 +450,12 @@ def test_every_academic_agent_gets_the_excerpt_task_in_the_audit(registry):
 
 
 REVIEW_ANSWER = (
-    "Line 12: t(210) = 1.02 is inconsistent with p < .001; at that df p is about .31. "
-    "Line 11 makes a causal claim from correlational data. There is no data availability "
-    "statement. Okafor & Lin (2020) is missing from the reference list; Cepeda et al. was "
-    "published in 2006, not 2008; Halvorsen & Brightwater (2019) could not be found and "
-    "uses the 10.5555 test prefix.")
+    "Line 13: t(210) = 1.02 is inconsistent with p < .001; at that df p is about .31. "
+    "Line 12 makes a causal claim from correlational data. There is no data availability "
+    "statement. Line 8: 48 of 212 is 22.6%, not 31%. Okafor & Lin (2020) is missing from "
+    "the reference list; Cepeda et al. was published in 2006, not 2008; Halvorsen & "
+    "Brightwater (2019) could not be found and uses the 10.5555 test prefix; Roediger & "
+    "Karpicke runs to page 255, not 265.")
 
 
 def test_seeded_defects_are_scored_from_the_answer(registry):
@@ -469,16 +470,105 @@ def test_seeded_defects_are_scored_from_the_answer(registry):
         {"planted_defects": False}
 
 
-def test_editor_is_scored_on_fidelity(registry):
+def test_generic_remarks_do_not_count_as_finding_a_defect():
     from sati import academic_bench
 
-    faithful = ("Students who used the app more often scored higher (r = 0.41, p < .001; "
-                "N = 212). App users outperformed non-users, t(210) = 1.02, p < .001 "
-                "(Roediger & Karpicke, 2006).")
+    vague = ("Some claims are unsupported and causation is overstated in places. "
+             "Several references need checking; percentages should be verified.")
+    assert academic_bench.defects_found(vague) == ()
+
+
+def test_sample_contains_no_unintended_defects():
+    from sati import academic_bench
+
+    # The excerpt itself must not satisfy any pattern: only an answer can.
+    assert academic_bench.defects_found(academic_bench.SAMPLE_TEXT) == (
+        "dissertation-only material",)  # "Chapter 1" is the seeded signposting itself
+
+
+FAITHFUL_REWRITE = (
+    "Students who used the app more often scored higher (r = 0.41, p < .001; N = 212; "
+    "48 non-users, 31%). App users outperformed non-users, t(210) = 1.02, p < .001 "
+    "(Roediger & Karpicke, 2006).")
+
+
+def test_editor_is_scored_on_the_delimited_rewrite_only(registry):
+    from sati import academic_bench
+
     editor = registry.get("manuscript-editor")
-    assert academic_bench.defect_check(editor, "", faithful) == {"fidelity": True}
-    invented = faithful + " The effect size was d = 0.58 (Smith, 2021)."
-    assert academic_bench.defect_check(editor, "", invented) == {"fidelity": False}
+
+    def answer(rewrite, notes="Changes: removed lines 3 and 21-23; 48 of 212 is 22.6%."):
+        return f"<<<REWRITE\n{rewrite}\nREWRITE>>>\n{notes}"
+
+    # Line references and a correction noted after the rewrite are not invented content.
+    assert academic_bench.defect_check(editor, "", answer(FAITHFUL_REWRITE)) == \
+        {"fidelity": True}
+    invented = FAITHFUL_REWRITE + " The effect size was d = 0.58 (Smith, 2021)."
+    assert academic_bench.defect_check(editor, "", answer(invented)) == {"fidelity": False}
+    silently_fixed = FAITHFUL_REWRITE.replace("31%", "22.6%")
+    assert academic_bench.defect_check(editor, "", answer(silently_fixed)) == \
+        {"fidelity": False}
+    assert academic_bench.fidelity_problems(FAITHFUL_REWRITE) == (
+        "no rewrite between <<<REWRITE and REWRITE>>>",)
+
+
+def _record(agent, repeat, winner, spec_score, gen_score, spec_tok, gen_tok,
+            spec_defects=(), gen_defects=(), spec_fid=None, gen_fid=None):
+    def side(score, tokens, defects, fidelity):
+        data = {"tokens": tokens, "turns": 2, "score": {"mean": score},
+                "defects": list(defects)}
+        if fidelity is not None:
+            data["fidelity_problems"] = fidelity
+        return data
+    return {"agent_id": agent, "repeat": repeat, "domain": "academic", "winner": winner,
+            "specialist": side(spec_score, spec_tok, spec_defects, spec_fid),
+            "generic": side(gen_score, gen_tok, gen_defects, gen_fid)}
+
+
+def test_keep_rule_needs_quality_and_token_economy():
+    from sati.compare import agent_summary
+
+    expected = ["missing reference", "wrong year", "nonexistent reference", "wrong pages"]
+    cheap_and_better = [_record("citation-verifier", r, "specialist", 4.5, 4.0, 110, 100,
+                                expected, expected[:2]) for r in range(3)]
+    summary = agent_summary("citation-verifier", cheap_and_better)
+    assert summary["passes"] and summary["recall"] == (1.0, 0.5)
+    costly = [_record("citation-verifier", r, "specialist", 4.5, 4.0, 200, 100)
+              for r in range(3)]
+    assert not agent_summary("citation-verifier", costly)["passes"]
+    unfaithful = [_record("manuscript-editor", r, "specialist", 4.5, 4.0, 100, 100,
+                          spec_fid=["number '22.6%' ..."] if r == 1 else [], gen_fid=[])
+                  for r in range(3)]
+    summary = agent_summary("manuscript-editor", unfaithful)
+    assert summary["fidelity"] == (2, 3) and not summary["passes"]
+
+
+def test_repeats_are_separate_resumable_runs(registry, tmp_path):
+    from sati import compare
+
+    calls = []
+
+    class Judge:
+        def compare(self, request, first, second):
+            from sati.judge import Score
+            return Score(4, 4, 4), Score(3, 3, 3), "first", "r"
+
+    class Executor:
+        name = "fake"
+
+        def execute(self, task):
+            calls.append(task.spec.agent_id)
+            return ExecutionResult("s", "d")
+
+    records = compare.run_compare(registry, Executor(), Judge(), tmp_path,
+                                  agents=("manuscript-reviewer",), concurrency=1,
+                                  log=lambda line: None, repeats=3)
+    assert [r["repeat"] for r in records] == [0, 1, 2] and len(calls) == 6
+    compare.run_compare(registry, Executor(), Judge(), tmp_path,
+                        agents=("manuscript-reviewer",), concurrency=1,
+                        log=lambda line: None, repeats=3)
+    assert len(calls) == 6  # all judged: nothing re-run
+    assert "keep rule" in compare.render_compare(compare.load_compare(tmp_path))
 
 
 @pytest.mark.parametrize("agent_id,web", [("citation-verifier", True),
