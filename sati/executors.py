@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Protocol
 
-from sati.models import AgentSpec, ExecutionResult
+from sati.models import AgentSpec, Complexity, ExecutionResult
 
 
 class ExecutionError(RuntimeError):
@@ -44,6 +44,8 @@ class AgentTask:
     changed_files: tuple[str, ...] = ()
     test_ownership: str = ""  # who writes the tests in this run, from this agent's view
     lessons: tuple[str, ...] = ()  # approved up-front lessons for this agent's phase
+    # The analysed task complexity; executors may scale session effort with it.
+    complexity: Complexity = Complexity.MEDIUM
 
 
 class Executor(Protocol):

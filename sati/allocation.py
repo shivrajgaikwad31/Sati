@@ -94,7 +94,8 @@ class ResourceAllocator:
                          model=route.profile.model, decisions=ctx.decisions, files=ctx.files,
                          provider=route.profile.provider, read_only=read_only,
                          criteria=criteria, changed_files=changed_files,
-                         test_ownership=test_ownership, lessons=lessons)
+                         test_ownership=test_ownership, lessons=lessons,
+                         complexity=analysis.complexity)
         system, prompt = agent_system_prompt(spec), agent_user_prompt(task)
         overhead = self._overhead_for(spec, read_only)
         estimate = svc.counter.count(system, prompt, route.profile.model) + overhead.total

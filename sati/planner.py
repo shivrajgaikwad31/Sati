@@ -7,6 +7,7 @@ from collections import defaultdict
 from sati.models import ActivationPlan, Phase, Stage, TaskAnalysis
 from sati.policy import CRITERIA_VERIFIER
 from sati.registry import AgentRegistry
+from sati.standards import writes_tests
 
 
 def build_plan(
@@ -16,6 +17,8 @@ def build_plan(
 
     A stage starts only after every earlier stage has finished, so DESIGN
     work always sees DISCOVERY output, BUILD sees DESIGN output, and so on.
+    Within a phase, test writers run before the other agents, and the criteria
+    verifier runs last.
     """
     if max_parallel < 1:
         raise ValueError("max_parallel must be at least 1")
@@ -26,8 +29,14 @@ def build_plan(
     stages: list[Stage] = []
     for phase in sorted(by_phase):
         ids = [a for a in by_phase[phase] if a != CRITERIA_VERIFIER]
-        for start in range(0, len(ids), max_parallel):
-            stages.append(Stage(phase=phase, agent_ids=tuple(ids[start:start + max_parallel])))
+        # Test writers go first, so reviewers (security and others) judge the change
+        # together with its tests instead of before they exist.
+        writers = [a for a in ids if writes_tests(registry.get(a))]
+        reviewers = [a for a in ids if a not in writers]
+        for group in (writers, reviewers):
+            for start in range(0, len(group), max_parallel):
+                stages.append(Stage(phase=phase,
+                                    agent_ids=tuple(group[start:start + max_parallel])))
         if CRITERIA_VERIFIER in by_phase[phase]:
             # Last in its phase: it judges the tests and fixes the others write.
             stages.append(Stage(phase=phase, agent_ids=(CRITERIA_VERIFIER,)))

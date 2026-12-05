@@ -33,7 +33,7 @@ from sati.contract import (
 )
 from sati.budget import SessionOverhead
 from sati.executors import AgentTask, ExecutionError
-from sati.models import EDIT_PHASES, ExecutionResult, TaskAnalysis
+from sati.models import EDIT_PHASES, Complexity, ExecutionResult, TaskAnalysis
 from sati.prompts import agent_system_prompt, agent_user_prompt
 from sati.registry import AgentRegistry
 
@@ -47,6 +47,11 @@ EDIT_TOOLS = "Read,Grep,Glob,Edit,Write"
 ANALYZER_MODEL = "claude-opus-5-5"
 DEFAULT_TIMEOUT_SECONDS = 900
 DEFAULT_MAX_TURNS = 12
+# Tool turns per session by task complexity. LOW keeps the flat limit every live run
+# so far completed within; harder tasks read and edit more files, so they get more
+# room instead of failing with error_max_turns. Tune once turn counts are measured.
+MAX_TURNS_BY_COMPLEXITY = {Complexity.LOW: DEFAULT_MAX_TURNS, Complexity.MEDIUM: 16,
+                           Complexity.HIGH: 24}
 ANALYZER_MAX_TURNS = 4
 STDERR_SNIPPET = 400
 
@@ -129,8 +134,9 @@ class ClaudeCodeExecutor:
     edit_overhead = SessionOverhead(cache_read=33_000, cache_write=12_000)
 
     def __init__(self, project_root: Path | None = None, *, allow_edits: bool = False,
-                 timeout: int = DEFAULT_TIMEOUT_SECONDS, max_turns: int = DEFAULT_MAX_TURNS,
+                 timeout: int = DEFAULT_TIMEOUT_SECONDS, max_turns: int | None = None,
                  runner: Runner = subprocess.run):
+        """``max_turns`` fixes the turn limit; by default it follows task complexity."""
         self._root = project_root
         self._allow_edits = allow_edits
         self._timeout = timeout
@@ -165,13 +171,18 @@ class ClaudeCodeExecutor:
             found = workspace_module.diff(before, workspace)
             return replace(result, changes=found.changes, workspace_notes=found.notes)
 
+    def _turns_for(self, task: AgentTask) -> int:
+        if self._max_turns is not None:
+            return self._max_turns
+        return MAX_TURNS_BY_COMPLEXITY.get(task.complexity, DEFAULT_MAX_TURNS)
+
     def _run(self, task: AgentTask, cwd: Path | None, tools: str,
              permission_mode: str | None) -> ExecutionResult:
         spec = task.spec
         data, usage = run_claude(
             agent_user_prompt(task), system=agent_system_prompt(spec), schema=EXECUTOR_SCHEMA,
             model=task.model, tools=tools, what=spec.agent_id, cwd=cwd,
-            max_turns=self._max_turns, timeout=self._timeout,
+            max_turns=self._turns_for(task), timeout=self._timeout,
             permission_mode=permission_mode, runner=self._runner)
         try:
             return parse_result(data, usage)
