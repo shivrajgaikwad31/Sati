@@ -30,7 +30,7 @@ from sati.analyzer import (AnalysisError, HeuristicAnalyzer, TaskAnalyzer, overl
 from sati.approval import AGENT_SENSITIVITY, ApprovalGate
 from sati.budget import NO_OVERHEAD
 from sati.cache import analysis_from_dict, analysis_to_dict, cache_key
-from sati.executors import Executor
+from sati.executors import TURN_LIMIT_MARKER, Executor
 from sati.failures import SAME_TIER_CLASSES, FailureClass, classify_failure
 from sati.intent import READ_ONLY_INTENTS, Intent
 from sati.journal import new_run_id
@@ -47,6 +47,7 @@ from sati.models import (
     Selection,
     SensitiveAction,
     Stage,
+    TurnSample,
 )
 from sati.planner import build_plan
 from sati.policy import is_essential
@@ -495,6 +496,16 @@ class MasterOrchestrator(VerificationMixin):
         session.events.append(f"[ESCALATION] {entry}")
         self.services.monitor.audit("escalation", agent_id, message)
 
+    @staticmethod
+    def _sample_turns(session: RunSession, agent_id: str, prepared: Prepared,
+                      outcome: object) -> None:
+        """Keep the session's tool turns (cache hits and dry runs report none)."""
+        turns = int(getattr(outcome, "turns", 0) or 0)
+        if prepared.cached is not None or turns <= 0:
+            return
+        hit_limit = isinstance(outcome, Exception) and TURN_LIMIT_MARKER in str(outcome)
+        session.turn_samples.append(TurnSample(agent_id, turns, hit_limit, prepared.edits))
+
     def _settle(self, session: RunSession, agent_id: str, outcome: object,
                 seconds: float) -> None:
         run = session.runs[agent_id]
@@ -502,6 +513,7 @@ class MasterOrchestrator(VerificationMixin):
         tokens_in, tokens_out = self._allocator.settle(prepared, outcome, seconds)
         session.input_tokens += tokens_in
         session.output_tokens += tokens_out
+        self._sample_turns(session, agent_id, prepared, outcome)
         if isinstance(outcome, Exception):
             self._set(session, run, S.FAILED, f"error: {outcome}", error=str(outcome))
             self._checkpoint(session)
@@ -708,6 +720,7 @@ class MasterOrchestrator(VerificationMixin):
             applied_by=tuple(session.applied_by.items()),
             unmatched_expertise=tuple(dict.fromkeys(session.unmatched_expertise)),
             superseded=tuple(session.superseded),
+            turn_samples=tuple(session.turn_samples),
             pending_approvals=self._approval.pending,
             paused=session.paused,
         )

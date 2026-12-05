@@ -33,6 +33,7 @@ class Prepared:
     cached: ExecutionResult | None = None
     grant: Grant | None = None
     overhead: SessionOverhead = NO_OVERHEAD  # part of input_estimate, billed as cache
+    edits: bool = False  # the session may edit files (more tool turns)
 
     @property
     def estimated_cost_usd(self) -> float:
@@ -74,9 +75,11 @@ class ResourceAllocator:
         self._edits_enabled = edits_enabled
         self.catalog_fingerprint = catalog_fingerprint(registry)
 
+    def _edits(self, spec: AgentSpec, read_only: bool) -> bool:
+        return self._edits_enabled and spec.phase in EDIT_PHASES and not read_only
+
     def _overhead_for(self, spec: AgentSpec, read_only: bool) -> SessionOverhead:
-        edits = self._edits_enabled and spec.phase in EDIT_PHASES and not read_only
-        return self._edit_overhead if edits else self._read_only_overhead
+        return self._edit_overhead if self._edits(spec, read_only) else self._read_only_overhead
 
     # -------------------------------------------------------- preparation
     def prepare(self, spec: AgentSpec, request: str, analysis: TaskAnalysis,
@@ -116,7 +119,8 @@ class ResourceAllocator:
                                   f"reused result ({entry.tokens} tokens, ${entry.cost_usd:.4f})")
                 return Prepared(task, route, estimate, expected_out, key,
                                 cached=result_from_dict(entry.payload), overhead=overhead)
-        return Prepared(task, route, estimate, expected_out, key, overhead=overhead)
+        return Prepared(task, route, estimate, expected_out, key, overhead=overhead,
+                        edits=self._edits(spec, read_only))
 
     def reserve(self, prepared: Prepared, *, essential: bool, override: bool = False
                 ) -> Prepared | None:

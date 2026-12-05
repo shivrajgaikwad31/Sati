@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import datetime
 
 from sati.models import AgentRun, OrchestrationReport
@@ -32,6 +33,7 @@ def report_summary(report: OrchestrationReport) -> dict:
         "run_id": report.run_id, "request": report.request, "status": report_status(report),
         "finished_at": datetime.now().isoformat(timespec="seconds"),
         "intent": report.plan.analysis.intent.value,
+        "complexity": report.plan.analysis.complexity.value,
         "agents": {r.agent_id: {"state": r.state.value, "attempts": r.attempts,
                                 "summary": r.result.summary if r.result else (r.error or "")}
                    for r in report.runs},
@@ -41,6 +43,7 @@ def report_summary(report: OrchestrationReport) -> dict:
         "criteria": list(report.criteria), "unmet_criteria": list(report.unmet_criteria),
         "open_findings": list(report.open_findings),
         "usage": usage_rows(report),
+        "turns": [asdict(t) for t in report.turn_samples],
         "unmatched_expertise": list(report.unmatched_expertise),
         "superseded": [_superseded_row(r) for r in report.superseded],
         "escalations": list(report.escalations),

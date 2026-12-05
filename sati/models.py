@@ -196,10 +196,21 @@ class ExecutionResult:
     acceptance_criteria: tuple[str, ...] = ()  # proposed by discovery agents
     criteria_results: tuple[CriterionResult, ...] = ()  # reported by the verifier
     findings: tuple[Finding, ...] = ()  # defects reported by reviewers and auditors
+    turns: int = 0  # tool turns the session used, when the executor reports them
 
     @property
     def total_tokens(self) -> int:
         return self.input_tokens + self.output_tokens + self.cache_read_tokens + self.cache_write_tokens
+
+
+@dataclass(frozen=True)
+class TurnSample:
+    """Tool turns one agent session used, for tuning the turn limits."""
+
+    agent_id: str
+    turns: int
+    hit_limit: bool  # the session stopped at its turn limit
+    edits: bool  # an editing session (more tool turns) rather than a read-only one
 
 
 @dataclass(frozen=True)
@@ -242,6 +253,7 @@ class OrchestrationReport:
     unmatched_expertise: tuple[str, ...] = ()
     # Earlier attempts replaced by a re-run (a re-check, fix round or resume), kept so
     # a stale or wrong first verdict can still be traced.
+    turn_samples: tuple[TurnSample, ...] = ()
     superseded: tuple[AgentRun, ...] = ()
 
     @property

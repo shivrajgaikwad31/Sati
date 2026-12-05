@@ -26,7 +26,7 @@ from sati.integration import DEFAULT_COMMAND_PATH, install_command, plan_payload
 from sati.intent import Intent
 from sati.journal import RunJournal
 from sati.lessons import LessonStore
-from sati.usage import render_routing, routing_table
+from sati.usage import render_routing, render_turns, routing_table, turn_table
 from sati.models import Complexity, OperatingMode, OrchestrationReport, SensitiveAction
 from sati.orchestrator import MasterOrchestrator
 from sati.reporting import report_status, report_summary
@@ -145,6 +145,8 @@ def _parser() -> argparse.ArgumentParser:
             cmd.add_argument("--limit", type=int, default=20)
             cmd.add_argument("--routing", action="store_true",
                              help="per-agent usage totals across runs, to tune routing")
+            cmd.add_argument("--turns", action="store_true",
+                             help="tool turns per session by complexity, to tune turn limits")
     return parser
 
 
@@ -313,6 +315,9 @@ def _history_command(args: argparse.Namespace) -> int:
     rows = RunJournal(args.state_dir).history(args.limit)
     if args.routing:
         sys.stdout.write(render_routing(*routing_table(r for r in rows if r["finished"])))
+        return 0
+    if args.turns:
+        sys.stdout.write(render_turns(turn_table(r for r in rows if r["finished"])))
         return 0
     if not rows:
         sys.stdout.write(f"no runs recorded in {args.state_dir}\n")

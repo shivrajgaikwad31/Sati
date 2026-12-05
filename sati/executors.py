@@ -13,12 +13,17 @@ from typing import Callable, Protocol
 from sati.models import AgentSpec, Complexity, ExecutionResult
 
 
+# How a session that ran out of tool turns reports it (Claude Code result subtype).
+TURN_LIMIT_MARKER = "error_max_turns"
+
+
 class ExecutionError(RuntimeError):
     """An agent task failed. Carries tokens already spent so budgets stay accurate."""
 
     def __init__(self, message: str, *, input_tokens: int = 0, output_tokens: int = 0,
-                 cache_read_tokens: int = 0, cache_write_tokens: int = 0):
+                 cache_read_tokens: int = 0, cache_write_tokens: int = 0, turns: int = 0):
         super().__init__(message)
+        self.turns = turns
         self.input_tokens = input_tokens
         self.output_tokens = output_tokens
         self.cache_read_tokens = cache_read_tokens

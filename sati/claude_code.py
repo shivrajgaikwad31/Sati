@@ -76,7 +76,8 @@ def usage_from(data: dict[str, Any]) -> dict[str, int]:
     return {"input_tokens": int(usage.get("input_tokens") or 0),
             "output_tokens": int(usage.get("output_tokens") or 0),
             "cache_read_tokens": int(usage.get("cache_read_input_tokens") or 0),
-            "cache_write_tokens": int(usage.get("cache_creation_input_tokens") or 0)}
+            "cache_write_tokens": int(usage.get("cache_creation_input_tokens") or 0),
+            "turns": int(data.get("num_turns") or 0)}
 
 
 def run_claude(prompt: str, *, system: str, schema: dict[str, Any], model: str, tools: str,

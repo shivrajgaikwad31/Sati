@@ -16,7 +16,7 @@ from typing import Any
 from sati.intent import Intent
 from sati.models import (ActivationPlan, AgentRun, AgentSpec, AgentState, Complexity,
                          CriterionResult, ExecutionResult, Finding, Phase, Selection,
-                         SensitiveAction, Stage, TaskAnalysis)
+                         SensitiveAction, Stage, TaskAnalysis, TurnSample)
 from sati.registry import AgentRegistry
 from sati.testing import TestRun
 
@@ -65,6 +65,7 @@ class RunSession:
     applied_by: dict[str, int] = field(default_factory=dict)  # agent -> files applied
     unmatched_expertise: list[str] = field(default_factory=list)
     superseded: list[AgentRun] = field(default_factory=list)  # earlier, replaced attempts
+    turn_samples: list[TurnSample] = field(default_factory=list)  # one per agent session
     fallbacks_used: set[str] = field(default_factory=set)  # agents already replaced once
     paused: str = ""
     current: Stage | None = None  # the stage being executed, for checkpoints
@@ -91,6 +92,7 @@ def decode_result(data: dict[str, Any]) -> ExecutionResult:
         acceptance_criteria=tuple(data.get("acceptance_criteria", ())),
         criteria_results=tuple(CriterionResult(**r) for r in data.get("criteria_results", ())),
         findings=tuple(Finding(**f) for f in data.get("findings", ())),
+        turns=data.get("turns", 0),
     )
 
 
@@ -155,6 +157,7 @@ def encode_session(s: RunSession) -> dict[str, Any]:
         "lessons_shown": sorted(s.lessons_shown), "applied_by": s.applied_by,
         "unmatched_expertise": s.unmatched_expertise,
         "superseded": [_encode_run(r) for r in s.superseded],
+        "turn_samples": [asdict(t) for t in s.turn_samples],
         "fallbacks_used": sorted(s.fallbacks_used),
         "paused": s.paused,
     }
@@ -190,6 +193,7 @@ def decode_session(data: dict[str, Any], registry: AgentRegistry) -> RunSession:
         applied_by=dict(data.get("applied_by", {})),
         unmatched_expertise=list(data.get("unmatched_expertise", ())),
         superseded=[_decode_run(r) for r in data.get("superseded", ())],
+        turn_samples=[TurnSample(**t) for t in data.get("turn_samples", ())],
         fallbacks_used=set(data["fallbacks_used"]), paused=data["paused"],
     )
 
