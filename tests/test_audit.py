@@ -172,6 +172,30 @@ def test_retest_reruns_only_the_named_agents(registry):
         pending(registry, done, retest={"no-such-agent"})
 
 
+def test_stale_reruns_agents_audited_under_an_older_prompt(registry):
+    from sati.audit import pending
+    from sati.prompts import PROMPT_VERSION
+
+    done = {s.agent_id: {"status": "OPERATIONAL", "prompt_version": PROMPT_VERSION}
+            for s in registry.all()}
+    done["docker-agent"]["prompt_version"] = "9"
+    del done["user-manual-writer"]["prompt_version"]  # round-1 records have none
+    assert pending(registry, done) == []
+    stale = pending(registry, done, stale=True)
+    assert {s.agent_id for s in stale} == {"docker-agent", "user-manual-writer"}
+
+
+def test_audit_stale_flag_reaches_the_config(monkeypatch, tmp_path):
+    import sati.audit as audit
+    from sati.cli import main
+
+    seen = {}
+    monkeypatch.setattr(audit, "run_audit",
+                        lambda registry, executor, config, log: seen.setdefault("c", config))
+    assert main(["audit", "--stale", "--out", str(tmp_path)]) == 0
+    assert seen["c"].stale
+
+
 def test_retest_run_keeps_the_earlier_outcome_as_history(registry, tmp_path):
     first = AuditConfig(tmp_path, batch_size=1, max_batches=1, concurrency=1)
     run_audit(registry, Scripted(lambda t: ExecutionResult("ok", "x" * 200)), first,

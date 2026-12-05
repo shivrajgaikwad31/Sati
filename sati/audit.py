@@ -283,6 +283,7 @@ class AuditConfig:
     max_batches: int | None = 1
     concurrency: int = 4
     retest: frozenset[str] = frozenset()  # re-run these even if already tested
+    stale: bool = False  # re-run agents last audited under an older prompt version
 
 
 def _single_agent_plan(registry: AgentRegistry, spec: AgentSpec) -> ActivationPlan:
@@ -358,15 +359,25 @@ def _save(out_dir: Path, results: dict[str, dict], registry: AgentRegistry) -> N
     tmp.replace(out_dir / RESULTS_FILE)
 
 
+def _stale(record: dict) -> bool:
+    return record.get("prompt_version") != PROMPT_VERSION
+
+
 def pending(registry: AgentRegistry, results: dict[str, dict],
-            retest: frozenset[str] | set[str] = frozenset()) -> list[AgentSpec]:
-    """Agents with no result yet, last BLOCKED (to resume), or named in ``retest``."""
+            retest: frozenset[str] | set[str] = frozenset(),
+            stale: bool = False) -> list[AgentSpec]:
+    """Agents with no result yet, last BLOCKED (to resume), or named in ``retest``.
+
+    With ``stale``, also agents last audited under an older prompt version. Unlike
+    ``retest`` this resumes cleanly: an agent re-audited once is no longer stale.
+    """
     unknown = set(retest) - {s.agent_id for s in registry.all()}
     if unknown:
         raise ValueError(f"unknown agent id(s) to retest: {', '.join(sorted(unknown))}")
     return [s for s in registry.all()
             if s.agent_id in retest or s.agent_id not in results
-            or results[s.agent_id]["status"] == "BLOCKED"]
+            or results[s.agent_id]["status"] == "BLOCKED"
+            or (stale and _stale(results[s.agent_id]))]
 
 
 def run_audit(registry: AgentRegistry, executor: Executor, config: AuditConfig,
@@ -374,7 +385,7 @@ def run_audit(registry: AgentRegistry, executor: Executor, config: AuditConfig,
     config.out_dir.mkdir(parents=True, exist_ok=True)
     (config.out_dir / SAMPLE_FILE).write_text(SAMPLE_CODE, encoding="utf-8")
     results = load_results(config.out_dir)
-    todo = pending(registry, results, config.retest)
+    todo = pending(registry, results, config.retest, config.stale)
     batches = [todo[i:i + config.batch_size] for i in range(0, len(todo), config.batch_size)]
     for number, batch in enumerate(batches[: config.max_batches], start=1):
         log(f"batch {number}: {len(batch)} agents ({batch[0].agent_id} .. {batch[-1].agent_id})")

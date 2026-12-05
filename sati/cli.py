@@ -117,6 +117,8 @@ def _parser() -> argparse.ArgumentParser:
     audit.add_argument("--agent-timeout", type=int, default=DEFAULT_TIMEOUT_SECONDS)
     audit.add_argument("--retest", nargs="+", default=[], metavar="AGENT_ID",
                        help="re-run these agents even if already tested")
+    audit.add_argument("--stale", action="store_true",
+                       help="re-audit agents last tested under an older prompt version")
     audit.add_argument("--status", action="store_true", help="show progress only")
     audit.add_argument("--watch", action="store_true", help="live progress bars until done")
     install = sub.add_parser("install-command",
@@ -302,7 +304,7 @@ def _audit_command(args: argparse.Namespace, registry: AgentRegistry) -> int:
         try:
             run_audit(registry, executor, AuditConfig(sandbox, args.batch_size,
                                                       args.max_batches, args.concurrency,
-                                                      frozenset(args.retest)),
+                                                      frozenset(args.retest), args.stale),
                       log=lambda line: sys.stdout.write(line + "\n"))
         except ValueError as exc:  # e.g. an unknown --retest agent id
             sys.stderr.write(f"error: {exc}\n")
