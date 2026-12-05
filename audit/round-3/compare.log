@@ -1,0 +1,25 @@
+  generic    business-analyst
+  specialist software-architect
+  specialist ui-ux-designer
+  generic    react-developer
+  generic    python-developer
+  generic    prompt-engineer
+  generic    appsec-reviewer
+  generic    unit-testing-agent
+  specialist docker-agent
+  specialist code-review-agent
+agent                  domain             winner      spec   gen  spec tok  gen tok
+business-analyst       product            generic     3.67   4.0      6782     7039
+software-architect     architecture       specialist   4.0  3.67      7315     7113
+ui-ux-designer         design             specialist  4.33  3.67      7013     7049
+react-developer        frontend           generic      4.0  4.33      7012     6995
+python-developer       backend            generic      4.0  4.33      7410     7111
+prompt-engineer        ai                 generic     3.67  4.33      7346     7166
+appsec-reviewer        security           generic     3.67  3.67      7636     7162
+unit-testing-agent     quality            generic     3.33  4.33      7645     7545
+docker-agent           devops             specialist   4.0  3.67      7205     7321
+code-review-agent      code-quality       specialist   4.0  3.67      7512     7233
+
+specialist wins 4, generic wins 6, ties 0 (of 10)
+mean score: specialist 3.87, generic 3.97
+mean tokens: specialist 7288, generic 7173

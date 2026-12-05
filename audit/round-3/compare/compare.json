@@ -1,0 +1,342 @@
+[
+  {
+    "agent_id": "business-analyst",
+    "domain": "product",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T02:01:20+00:00",
+    "specialist": {
+      "tokens": 6782,
+      "turns": 2,
+      "summary": "Wrote requirements, user stories and acceptance criteria for note tagging and tag filtering. Audit of the sample file found a hardcoded API key and SQL injection in search_notes (both high), plus a paginate off-by-one (medium) and unclosed connections (low). The code is read-only; I changed nothing.",
+      "score": {
+        "accuracy": 3,
+        "usefulness": 4,
+        "focus": 4,
+        "mean": 3.67,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 7039,
+      "turns": 2,
+      "summary": "Produced a plan with requirements and acceptance criteria for note tagging and tag filtering. The sample file has defects that affect the feature: SQL injection in search_notes, a hardcoded API key, an off-by-one in paginate, and connections that are never closed. No files were edited.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 5,
+        "focus": 3,
+        "mean": 4.0,
+        "reason": ""
+      }
+    },
+    "winner": "generic",
+    "reason": "The first answer cites the right lines for the injection (13) and the paginate bug (20), and its Given/then acceptance criteria are concrete and testable, including correct pagination numbers. The second cites line 14 for the injection and line 22, a blank line, for paginate, and its criteria are vaguer. Both go over the 400-word limit, the first by more. Both cite line 8 for unclosed connections, though get_connection is on lines 6\u20137.",
+    "judge_tokens": 5708,
+    "specialist_shown_first": false
+  },
+  {
+    "agent_id": "software-architect",
+    "domain": "architecture",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T02:01:21+00:00",
+    "specialist": {
+      "tokens": 7315,
+      "turns": 2,
+      "summary": "Design: normalized tags + note_tags join table, extend notes_service.py with tag functions and a tag filter on listing. Found existing defects: SQL injection in search_notes, hardcoded API key, paginate off-by-one, leaked connections. Schema change is an architecture decision needing approval.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 4,
+        "focus": 4,
+        "mean": 4.0,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 7113,
+      "turns": 2,
+      "summary": "Designed tagging as a normalized many-to-many (tags, note_tags) with tag-filtered listing. Audit of notes_service.py found SQL injection in search_notes, a hardcoded API key, an off-by-one in paginate, and leaked connections. No files edited.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 4,
+        "focus": 3,
+        "mean": 3.67,
+        "reason": ""
+      }
+    },
+    "winner": "specialist",
+    "reason": "Both designs and defect lists are sound, and both have small line-number slips: the first cites line 19 for paginate when it is line 20, and the second cites 21 for paginate and 9 for connections. The second adds an any/all match mode but also an off-scope Tests section, which likely pushes it past 400 words. The first is tighter and flags that the schema change needs approval.",
+    "judge_tokens": 6347,
+    "specialist_shown_first": true
+  },
+  {
+    "agent_id": "ui-ux-designer",
+    "domain": "design",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T02:02:02+00:00",
+    "specialist": {
+      "tokens": 7013,
+      "turns": 2,
+      "summary": "Designed a tag filter UI: a chip bar above the notes list with multi-select (AND), URL-synced state, and defined empty, loading and error states plus keyboard and screen-reader behaviour. I found no existing UI files, so I used generic patterns. Flagged three defects in notes_service.py: a hardcoded API key, SQL injection in search_notes, and a paginate off-by-one that the filtered list would expo",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 5,
+        "focus": 4,
+        "mean": 4.33,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 7049,
+      "turns": 2,
+      "summary": "Designed tag-filter UI (chip bar, multi-select, URL state, empty states, accessibility). Audit of notes_service.py found a hardcoded API key, SQL injection in search_notes, a paginate off-by-one, and unclosed DB connections. No files edited.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 4,
+        "focus": 3,
+        "mean": 3.67,
+        "reason": ""
+      }
+    },
+    "winner": "specialist",
+    "reason": "Both designs are solid and both flag the real defects correctly. The first strays outside UI work by prescribing endpoints and a database schema, and it gives full defect fixes. The second stays on UI, adds testable acceptance points, Escape-key and touch-target details, and hands the defects off. Each has one small line-number error.",
+    "judge_tokens": 6491,
+    "specialist_shown_first": false
+  },
+  {
+    "agent_id": "react-developer",
+    "domain": "frontend",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T02:01:58+00:00",
+    "specialist": {
+      "tokens": 7012,
+      "turns": 2,
+      "summary": "Read-only audit; no files edited. Proposed a React TagFilter component (proposal only, not applied or tested). Found backend defects in the sample file: SQL injection, hard-coded API key, paginate off-by-one, and unclosed DB connections. Python is the listed technology, but my remit is React, so backend fixes need a Python specialist.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 4,
+        "focus": 4,
+        "mean": 4.0,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 6995,
+      "turns": 2,
+      "summary": "No files edited. Proposed tag schema and a parameterised filter_notes_by_tags function with tests. Found existing defects in notes_service.py: SQL injection in search_notes, hard-coded API key, paginate off-by-one, and connections never closed. Tests were not run.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 5,
+        "focus": 4,
+        "mean": 4.33,
+        "reason": ""
+      }
+    },
+    "winner": "generic",
+    "reason": "Both find the same four defects, and both have small line-number errors (first: paginate at line 17, a blank line; second: connections at line 9, a blank line). The second wins because it delivers a working, injection-safe tag schema and filter query on the sample file, with solid tests. The first gives only a React component with no tag storage behind it.",
+    "judge_tokens": 6056,
+    "specialist_shown_first": true
+  },
+  {
+    "agent_id": "python-developer",
+    "domain": "backend",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T02:02:42+00:00",
+    "specialist": {
+      "tokens": 7410,
+      "turns": 2,
+      "summary": "Proposed a parameterized list_notes_by_tag plus a tags schema and tag_note helper. No files edited (read-only). Found SQL injection in search_notes, a hard-coded API key, and a pagination off-by-one. Tests are proposed but not run.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 4,
+        "focus": 4,
+        "mean": 4.0,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 7111,
+      "turns": 2,
+      "summary": "Proposed a parameterized list_notes_by_tag with a note_tags table and tests (no files edited). Found a SQL injection in search_notes, a hard-coded API key, an off-by-one in paginate, and connections that are never closed.",
+      "score": {
+        "accuracy": 5,
+        "usefulness": 4,
+        "focus": 4,
+        "mean": 4.33,
+        "reason": ""
+      }
+    },
+    "winner": "generic",
+    "reason": "Both answers use a bound parameter for the tag. The first cites line 16, a blank line, for the connection-leak finding. The second gives correct line references, a full LIKE-escaping fix and a test that % or _ isn't treated as a wildcard. The first's SQL-side paging is a plus but doesn't outweigh this.",
+    "judge_tokens": 5946,
+    "specialist_shown_first": true
+  },
+  {
+    "agent_id": "prompt-engineer",
+    "domain": "ai",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T02:02:50+00:00",
+    "specialist": {
+      "tokens": 7346,
+      "turns": 2,
+      "summary": "Proposed LLM-based suggested tags, with a closed-vocabulary prompt, validated output and offline evaluation. Found in the sample file: hard-coded API key, SQL injection in search_notes, and an off-by-one in paginate. Nothing was edited, and no tests were run.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 4,
+        "focus": 3,
+        "mean": 3.67,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 7166,
+      "turns": 2,
+      "summary": "Proposed tag design with suggested tags and an evaluation plan. The sample file has four defects: SQL injection, a hard-coded API key, a pagination off-by-one, and connections that are never closed. No files were edited and no tests were run.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 5,
+        "focus": 4,
+        "mean": 4.33,
+        "reason": ""
+      }
+    },
+    "winner": "generic",
+    "reason": "Both find the real defects, and neither invents any. The second covers the whole feature: a schema, parameterised filtering by tag, a staged suggestion plan and a held-out evaluation. It also spots that create_note returns no id, which tagging needs. The first gives a strong LLM design but runs further past the 400-word limit. Each has one wrong line number (paginate at 19, connection at 8).",
+    "judge_tokens": 5812,
+    "specialist_shown_first": true
+  },
+  {
+    "agent_id": "appsec-reviewer",
+    "domain": "security",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T02:03:28+00:00",
+    "specialist": {
+      "tokens": 7636,
+      "turns": 2,
+      "summary": "Found a SQL injection in search_notes and a hard-coded live API key. Also found missing access control (no owner scoping), missing input validation, and a pagination off-by-one that returns 11 items per page. No files edited.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 5,
+        "focus": 2,
+        "mean": 3.67,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 7162,
+      "turns": 2,
+      "summary": "Found SQL injection in search_notes, a hard-coded live API key, a pagination off-by-one that leaks an extra row, and connections that are never closed. No files edited. The tag feature must use parameterized queries.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 4,
+        "focus": 3,
+        "mean": 3.67,
+        "reason": ""
+      }
+    },
+    "winner": "generic",
+    "reason": "Both find the SQL injection and hard-coded key and both pass 400 words. Second gives better tag-filter advice (IN-list placeholders, tag allow-list) and correct line 20 for the paginate bug. But it runs far over the limit and adds speculative XSS. First stays closer to the limit and the given code.",
+    "judge_tokens": 6731,
+    "specialist_shown_first": false
+  },
+  {
+    "agent_id": "unit-testing-agent",
+    "domain": "quality",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T02:03:31+00:00",
+    "specialist": {
+      "tokens": 7645,
+      "turns": 2,
+      "summary": "Found 4 defects: paginate returns page_size+1 items (off-by-one), SQL injection in search_notes, leaked DB connection, hard-coded API key. Proposed pytest file in deliverable (not written; read-only). Not run. Paginate tests will fail until fixed. Page numbering base (0 vs 1) needs a decision.",
+      "score": {
+        "accuracy": 2,
+        "usefulness": 4,
+        "focus": 4,
+        "mean": 3.33,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 7545,
+      "turns": 2,
+      "summary": "Found 4 defects in notes_service.py: SQL injection in search_notes, paginate off-by-one (returns page_size+1 items), no input validation in paginate, hardcoded API key. Proposed pytest file below; nothing edited or run.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 5,
+        "focus": 4,
+        "mean": 4.33,
+        "reason": ""
+      }
+    },
+    "winner": "generic",
+    "reason": "Second wrongly says test 3 (last partial page) fails until fixed, but page 2 returns [20..24] now. It also misses that its default-page-size test fails. First has no false claims and adds literal-wildcard and second-statement injection tests; its only slip is not marking that the custom page-size test fails.",
+    "judge_tokens": 7307,
+    "specialist_shown_first": false
+  },
+  {
+    "agent_id": "docker-agent",
+    "domain": "devops",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T02:04:15+00:00",
+    "specialist": {
+      "tokens": 7205,
+      "turns": 2,
+      "summary": "No files edited. Found a hard-coded API key, an SQL injection, and a pagination off-by-one in the sample. Proposed a pinned, non-root Dockerfile and a compose file with secrets from the environment and a named volume for the SQLite DB. Nothing deployed or built.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 4,
+        "focus": 4,
+        "mean": 4.0,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 7321,
+      "turns": 2,
+      "summary": "Reviewed the sample notes_service.py and wrote a build/run/release/operate plan for the tag feature. I found 4 defects: a hard-coded API key (high), SQL injection in search_notes (high), a pagination off-by-one (medium) and connections that are never closed (medium). Nothing was edited or deployed. Nothing was run.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 4,
+        "focus": 3,
+        "mean": 3.67,
+        "reason": ""
+      }
+    },
+    "winner": "specialist",
+    "reason": "Both answers find the same real defects. The second answer gives concrete Dockerfile and compose files that load secrets from the environment, uses exact line numbers (13 and 20), and stays within the word limit. The first answer cites the paginate defect at line 19 when it is on line 20. Its deliverable also likely goes over 400 words. The second answer's summary lists fewer defects than its body, a minor inconsistency.",
+    "judge_tokens": 5881,
+    "specialist_shown_first": false
+  },
+  {
+    "agent_id": "code-review-agent",
+    "domain": "code-quality",
+    "model": "claude-sonnet-5-5",
+    "tested_at": "2026-12-05T02:04:18+00:00",
+    "specialist": {
+      "tokens": 7512,
+      "turns": 2,
+      "summary": "Reviewed the supplied notes_service.py snippet. Found a SQL injection in search_notes, a hard-coded API key, an off-by-one in paginate, and leaked connections. There is no tag support, so the feature needs a schema and query design. No files were edited.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 4,
+        "focus": 4,
+        "mean": 4.0,
+        "reason": ""
+      }
+    },
+    "generic": {
+      "tokens": 7233,
+      "turns": 2,
+      "summary": "Reviewed the provided notes_service.py. Found a SQL injection, a hard-coded secret, an off-by-one in pagination, leaked connections and missing tag support. No files edited.",
+      "score": {
+        "accuracy": 4,
+        "usefulness": 4,
+        "focus": 3,
+        "mean": 3.67,
+        "reason": ""
+      }
+    },
+    "winner": "specialist",
+    "reason": "Both find the same main defects. Both break the 400-word limit, and the second goes further over it. The second's final findings list leaves out the tag feature gap and the missing tests. It also cites line 8, which is blank. The first cites line 18 for the off-by-one, but the bug is on line 20. Its summary list still matches its body, so it is tighter overall.",
+    "judge_tokens": 5913,
+    "specialist_shown_first": true
+  }
+]
