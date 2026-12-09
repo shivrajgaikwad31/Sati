@@ -1,6 +1,6 @@
 # Sati: Master Orchestrator Agent
 
-One central **Master Orchestrator** manages a pool of **206 registered specialised
+One central **Master Orchestrator** manages a pool of **205 registered specialised
 agents**. For each request it activates **only** the agents that request needs.
 Every other agent stays `INACTIVE`.
 
@@ -21,7 +21,7 @@ request ──► Master Orchestrator
 ```bash
 pip install -e ".[dev]"
 
-python -m sati agents                       # list the 206 registered agents
+python -m sati agents                       # list the 205 registered agents
 python -m sati plan "Add Google authentication to my existing React and FastAPI application."
 python -m sati run  "Containerise the API with Docker and deploy to production"   # dry run
 python -m sati run  "..." --executor claude --analyzer claude                     # real agents
@@ -156,7 +156,7 @@ dissertation excerpt: `sati compare --academic --out audit/compare_academic`.
 ## Example plan
 
 ```
-Activated:     9 of 206 agents (197 stay INACTIVE)
+Activated:     9 of 205 agents (196 stay INACTIVE)
 Stage 1 - DISCOVERY   Requirements Analyst
 Stage 2 - DESIGN      Software Architect
 Stage 3 - BUILD       Frontend Developer, Backend Developer, Authentication Authorisation Agent
@@ -168,7 +168,7 @@ Stage 4 - VERIFY      Api Security Agent, Unit Testing Agent, Integration Testin
 | Rule | Where |
 |---|---|
 | Exactly one Master Agent; only it changes agent state | `orchestrator.py` (`_set` is the only caller of `lifecycle.transition`) |
-| 206 registered agents (the original 156 plus 50 added roles), read-only, default `INACTIVE` | `catalog.py`, `registry.py` (count checked at load) |
+| 205 registered agents (the original 156 plus 49 added roles), read-only, default `INACTIVE` | `catalog.py`, `registry.py` (count checked at load) |
 | Lifecycle `INACTIVE → SELECTED → QUEUED → ACTIVE → REVIEW → COMPLETED`, plus `FAILED` and `STOPPED` | `lifecycle.py` (illegal transitions raise) |
 | Only necessary agents | `analyzer.py`: keyword scoring, one agent per overlapping framework domain, companion rules |
 | Stages and parallelism | `planner.py`: phases run in order; agents in a phase run in parallel, up to `--max-concurrency` |
@@ -189,7 +189,7 @@ and the Master decides whether to act on it.
 ## Extending
 
 * **Add or adjust agents:** edit `sati/catalog.py`. The registry checks for
-  exactly 206 agents, so change `EXPECTED_AGENT_COUNT` in `registry.py` if the
+  exactly 205 agents, so change `EXPECTED_AGENT_COUNT` in `registry.py` if the
   pool size changes on purpose.
 * **Another LLM backend:** implement the `Executor` protocol (`execute(task) -> ExecutionResult`).
 * **Approvals from a UI or chat:** implement the `Approver` protocol.
